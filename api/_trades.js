@@ -47,11 +47,15 @@ async function create(email, f, photo) {
   return { ok: true, trade: pub(t), seller: seller };
 }
 
-const forSeller = async (slug) => (await read('trades/' + slug + '/')).map(pub);
+// Reviews on accepted trades: the trader rates the shop (reviews/<slug>/<trade id>.json, counts in the shop's stars)
+// and the shop rates the trader (breviews/<slug>/<trade id>.json, counts in the trader's buyer rating).
+const revOf = async (t) => t.status === 'accepted' ? { review: await store.read('reviews/' + t.slug + '/' + t.id + '.json').catch(() => null), breview: await store.read('breviews/' + t.slug + '/' + t.id + '.json').catch(() => null) } : {};
+const forSeller = async (slug) => Promise.all((await read('trades/' + slug + '/')).map(async (t) => { const r = await revOf(t); return Object.assign(pub(t), { theirReview: r.review ? { stars: r.review.stars, text: r.review.text || '' } : null, myRating: r.breview ? { stars: r.breview.stars, text: r.breview.text || '' } : null }); }));
 // The trader sees where to send their side once the trade is accepted (the seller's ship-from address).
 const forBuyer = async (email) => Promise.all((await read('trades/')).filter((t) => t.email === email).map(async (t) => {
   const o = Object.assign({}, t, { email: undefined, toAddress: undefined, labelPdf: undefined });
   if (t.status === 'accepted') { const s = await M.bySlug(t.slug).catch(() => null), f = s && s.shipFrom; if (f && f.street1) o.sendTo = [f.name || s.name, f.street1 + (f.street2 ? ' ' + f.street2 : ''), f.city + ', ' + f.state + ' ' + f.zip].join(', '); }
+  const r = await revOf(t); o.myReview = r.review ? { stars: r.review.stars, text: r.review.text || '' } : null;
   return pub(o);
 }));
 

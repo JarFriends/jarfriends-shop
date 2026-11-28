@@ -722,6 +722,16 @@ module.exports = async (req, res) => {
     }
     // ---------- Trades, as a buyer (see _trades.js) ----------
     if (what === 'mytrades') return res.json({ trades: await require('./_trades').forBuyer(me) });
+    // The trader reviews the shop on an accepted trade (counts in the shop's stars like an order review).
+    if (what === 'trade-review' && req.method === 'POST') {
+      const slug = String(b.slug || '').replace(/[^a-z0-9-]/g, ''), id = String(b.id || '').replace(/[^A-Za-z0-9]/g, ''), stars = Math.round(Number(b.stars));
+      if (!(stars >= 1 && stars <= 5)) return res.status(400).json({ error: 'Pick 1 to 5 stars.' });
+      const t = await store.read('trades/' + slug + '/' + id + '.json');
+      if (!t || t.email !== me || t.status !== 'accepted') return res.status(404).json({ error: 'That accepted trade was not found on your account.' });
+      const was = (await store.read('reviews/' + slug + '/' + id + '.json')) || {};
+      await M.saveReview(slug, Object.assign(was, { n: id, stars: stars, text: String(b.text || '').replace(/\r/g, '').trim().slice(0, 1000), name: M.shortName(t.name || ''), product: 'Trade: ' + (t.product || ''), trade: true, at: Date.now() }));
+      return res.json({ ok: true });
+    }
     if (what === 'trade' && req.method === 'POST') {
       const T = require('./_trades');
       const buf = b.data ? Buffer.from(String(b.data).replace(/^data:image\/jpeg;base64,/, ''), 'base64') : null;
@@ -825,6 +835,16 @@ module.exports = async (req, res) => {
     if (what === 'trades') {
       if (!seller) return res.status(403).json({ error: 'Open a seller shop first.' });
       return res.json({ trades: await require('./_trades').forSeller(seller.slug) });
+    }
+    // The seller rates the trader on an accepted trade (counts in the trader's buyer rating).
+    if (what === 'trade-rate' && req.method === 'POST') {
+      if (!seller) return res.status(403).json({ error: 'Open a seller shop first.' });
+      const id = String(b.id || '').replace(/[^A-Za-z0-9]/g, ''), stars = Math.round(Number(b.stars));
+      if (!(stars >= 1 && stars <= 5)) return res.status(400).json({ error: 'Pick 1 to 5 stars.' });
+      const t = await store.read('trades/' + seller.slug + '/' + id + '.json');
+      if (!t || t.status !== 'accepted' || !t.email) return res.status(404).json({ error: 'That accepted trade was not found.' });
+      await store.write('breviews/' + seller.slug + '/' + id + '.json', { n: id, stars: stars, text: String(b.text || '').replace(/\r/g, '').trim().slice(0, 500), who: M.hashOf(t.email), seller: seller.slug, trade: true, at: Date.now() });
+      return res.json({ ok: true });
     }
     // The seller rates the buyer of a shipped order (1 to 5 stars and a note). Other sellers see the buyer's average.
     if (what === 'buyer-review' && req.method === 'POST') {

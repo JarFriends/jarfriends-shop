@@ -1345,6 +1345,21 @@
         // Accepted: ship your side like an order (package, weight, price, label), or type the tracking.
         if (t.status === 'accepted') {
           var sb = el('div'); sb.style.cssText = 'display:flex;flex-direction:column;gap:8px;border-top:1px solid #2E4A3B;padding-top:10px';
+ if (t.theirReview) sb.appendChild(el('div', '⭐ Their review of you: ' + '★★★★★'.slice(0, t.theirReview.stars) + '☆☆☆☆☆'.slice(t.theirReview.stars) + (t.theirReview.text ? ' · "' + t.theirReview.text + '"' : ''), 'small'));
+          sb.appendChild((function (title, had, send) {
+            var w = document.createElement('div'); w.style.cssText = 'display:flex;flex-direction:column;gap:6px;border-top:1px solid #2E4A3B;padding-top:8px;margin-top:4px';
+            var h = document.createElement('b'); h.textContent = title; w.appendChild(h);
+            var pick = had ? had.stars : 0, row = document.createElement('div'), btns = [];
+            row.setAttribute('role', 'radiogroup'); row.setAttribute('aria-label', title);
+            var paint = function () { btns.forEach(function (b, i) { b.textContent = i < pick ? '★' : '☆'; b.setAttribute('aria-checked', i + 1 === pick ? 'true' : 'false'); }); };
+            for (var i = 1; i <= 5; i++) (function (n) { var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', n + ' star' + (n > 1 ? 's' : '')); b.style.cssText = 'background:none;border:0;color:#d4af37;font-size:28px;line-height:1;padding:2px 4px;cursor:pointer;min-width:40px;min-height:40px'; b.addEventListener('click', function () { pick = n; paint(); }); btns.push(b); row.appendChild(b); })(i);
+            paint(); w.appendChild(row);
+            var tx = document.createElement('textarea'); tx.rows = 2; tx.maxLength = 500; tx.placeholder = 'A few words (optional)'; tx.value = had ? had.text || '' : ''; tx.setAttribute('aria-label', title + ': a few words'); tx.style.cssText = 'font:inherit;padding:8px 10px;background:#0E0F13;border:1px solid #4A4F5E;color:#F7F2E6;border-radius:6px'; w.appendChild(tx);
+            var go = document.createElement('button'); go.type = 'button'; go.className = 'ghost'; go.textContent = had ? 'Update review' : 'Save review'; go.style.alignSelf = 'flex-start'; w.appendChild(go);
+            var msg = document.createElement('div'); msg.className = 'small'; msg.setAttribute('role', 'status'); w.appendChild(msg);
+            go.addEventListener('click', function () { if (!pick) { msg.textContent = 'Pick 1 to 5 stars.'; return; } go.disabled = true; send(pick, tx.value).then(function (x) { go.disabled = false; msg.textContent = x && x.error ? x.error : '✓ Thanks, your review is saved.'; if (!(x && x.error)) go.textContent = 'Update review'; }); });
+            return w;
+          })('⭐ Rate this trader', t.myRating, function (st, tx) { return JF.api('/api/market', { do: 'trade-rate', t: tok, as: AS, ak: AK, id: t.id, stars: st, text: tx }); }));
           if (t.backTracking) sb.appendChild(el('div', '📥 They shipped their side. Tracking: ' + t.backTracking, 'small'));
           if (t.tracking) {
             sb.appendChild(el('div', '✅ You shipped it. Tracking: ' + t.tracking, 'small'));
