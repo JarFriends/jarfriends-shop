@@ -177,7 +177,11 @@
       var key = 'bbopen-' + o.invoice, seen = false; try { seen = localStorage.getItem(key) === '1'; } catch (x) {}
       var w = el('div', 'bbw'), stage = el('div', 'bbstage'), boxImg = el('img'), burst = el('div', 'bbburst'), out = el('div', 'bbout');
       boxImg.src = '/blindbox.svg'; boxImg.alt = 'Your Blind Box, unopened'; boxImg.className = 'bbbox';
-      var pic = el('img'); pic.alt = o.reveal.name; if (o.reveal.photo) pic.src = o.reveal.photo; pic.className = 'bbpic';
+      var pic = el('img'); pic.alt = o.reveal.name; pic.className = 'bbpic';
+      // Try each photo of the piece until one loads.
+      var ph = (o.reveal.photos && o.reveal.photos.length ? o.reveal.photos : [o.reveal.photo]).filter(Boolean), pi = 0;
+      pic.onerror = function () { pi++; if (pi < ph.length) pic.src = ph[pi]; else { pic.removeAttribute('src'); pic.alt = 'No photo was added for this piece'; } };
+      if (ph.length) pic.src = ph[0];
       var nm = el('div', 'bbname', o.reveal.name);
       out.appendChild(pic); out.appendChild(nm);
       stage.appendChild(burst); stage.appendChild(boxImg); stage.appendChild(out); w.appendChild(stage);

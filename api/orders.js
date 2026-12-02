@@ -79,6 +79,8 @@ module.exports = async (req, res) => {
     }
     // A Blind Box shows what was inside once it is paid.
     const BL = {}; ((await require('./_sellers').listings().catch(() => [])) || []).forEach((l) => { if (l.blind) BL[l.id] = l; });
+    // Every photo of the piece (main first, then the extra ones), each with the key the photo route asks for.
+    const revealOf = (l) => { const k = '&k=' + encodeURIComponent(require('./_lib').sign({ k: 'bph', id: l.id })), ph = (l.photo ? ['/api/photo?id=' + l.id + '&v=' + l.photo + k] : []).concat((l.more || []).map((m) => '/api/photo?id=' + l.id + '-' + m + k)); return { name: s(l.name), photo: ph[0] || '', photos: ph }; };
     const orders = list.map((x) => {
       const d = x.d, m = x.m, due = /payment due/i.test(d.status || '');
       const paidNow = !due || m.paidAt || m.shippedAt || m.labelPdf || (m.tracking && !m.testLabel);
@@ -89,7 +91,7 @@ module.exports = async (req, res) => {
         at: d.at || x.s.at || 0,
         invoice: s(x.s.n), placed: s(d.placed || new Date(d.at || x.s.at).toLocaleString('en-US', { timeZone: 'America/Chicago', dateStyle: 'medium', timeStyle: 'short' })),
         // A paid Blind Box: the box to open (the page plays the reveal), with what was inside and its photo.
-        reveal: BL[x.s.pid] && paidNow ? { name: s(BL[x.s.pid].name), photo: BL[x.s.pid].photo ? '/api/photo?id=' + BL[x.s.pid].id + '&v=' + BL[x.s.pid].photo + '&k=' + encodeURIComponent(require('./_lib').sign({ k: 'bph', id: BL[x.s.pid].id })) : '' } : undefined,
+        reveal: BL[x.s.pid] && paidNow ? revealOf(BL[x.s.pid]) : undefined,
         product: s((BL[x.s.pid] ? '🎁 Blind Box' : d.product) || x.s.pid), productNo: s(x.s.pid), units: s(x.s.q), plan: s(d.pay),
         total: total.toFixed(2), paid: (paidNow ? total : num(d.paid)).toFixed(2), balance: (paidNow ? 0 : Math.max(0, total - num(d.paid))).toFixed(2),
         status: status, proof: /^https:\/\//.test(s(d.proof)) ? s(d.proof) : '', ship: s(d.ship),
