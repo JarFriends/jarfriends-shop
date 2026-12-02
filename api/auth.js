@@ -3,6 +3,8 @@
 // POST { do:'login', email, password }          sign in; an account that never confirmed its email gets a code first
 // POST { do:'verify', email, code }             the code from the email: returns the sign-in
 // POST { do:'resend', email }                   a fresh code
+// POST { do:'forgot', email }                   forgot the password: emails a 6-digit code (always answers ok)
+// POST { do:'reset', email, code, password }    the code plus a new password: sets it and signs in
 // Every success returns { token }, the same account sign-in Google gives. Pages keep it as acct_token.
 const U = require('./_users');
 const { mail } = require('./_lib');
@@ -86,6 +88,20 @@ module.exports = async (req, res) => {
       const r = await U.checkCode(email, b.code);
       if (r === 'ok') { await U.put(email, { verified: true, pwOk: true }); return res.json(await require('./_totp').issue(email, { terms: await U.hasAgreed(email) })); }
       return res.status(400).json({ error: r === 'wrong' ? 'That code is not right. Check the email and try again.' : r === 'tries' ? 'Too many wrong codes. Ask for a new one.' : 'That code has run out. Ask for a new one.' });
+    }
+    // Password reset: the emailed code proves the email is theirs, then the new password replaces the old one.
+    if (b.do === 'forgot') {
+      if (slow(email)) return res.status(429).json({ error: 'Too many tries. Wait 15 minutes, or sign in with Google.' });
+      if ((await U.hasPassword(email)) || (await U.get(email))) { miss(email); await sendCode(email, host); }
+      return res.json({ ok: true });
+    }
+    if (b.do === 'reset') {
+      if (pass.length < 8) return res.status(400).json({ error: 'Use a new password of at least 8 characters.' });
+      if (pass.length > 200) return res.status(400).json({ error: 'That password is too long.' });
+      const r = await U.checkCode(email, b.code);
+      if (r !== 'ok') return res.status(400).json({ error: r === 'wrong' ? 'That code is not right. Check the email and try again.' : r === 'tries' ? 'Too many wrong codes. Ask for a new one.' : 'That code has run out. Ask for a new one.' });
+      await U.setPassword(email, pass); await U.put(email, { verified: true, pwOk: true }); tries.delete(email);
+      return res.json(await require('./_totp').issue(email, { terms: await U.hasAgreed(email) }));
     }
     if (b.do === 'resend') {
       if (!(await U.hasPassword(email))) return res.json({ ok: true });

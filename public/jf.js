@@ -133,7 +133,7 @@
   }
   function keep(t) { try { localStorage.setItem('acct_token', t); localStorage.removeItem('bid_token'); } catch (x) {} }
   function signInBox(host, lead, done, startMode) {
-    var mode = startMode === 'signup' ? 'signup' : 'login', pending = '';
+    var mode = startMode === 'signup' ? 'signup' : 'login', pending = '', rmode = '';
     host.textContent = '';
     var card = el('section', null, 'card'); card.style.cssText = 'gap:16px;max-width:520px';
     var head = el('h2'), sub = el('div', lead || '', 'small');
@@ -152,11 +152,26 @@
     var msg = el('div', '', 'small'); msg.setAttribute('role', 'status'); msg.setAttribute('aria-live', 'polite');
     var swap = el('button', '', 'ghost'); swap.type = 'button'; swap.style.alignSelf = 'flex-start';
     var again = el('button', 'Email me a new code', 'ghost'); again.type = 'button'; again.style.alignSelf = 'flex-start';
+    // Forgot password: email a code, then the code plus a new password.
+    var forgot = el('button', 'Forgot your password?', 'ghost'); forgot.type = 'button'; forgot.style.alignSelf = 'flex-start';
+    forgot.addEventListener('click', function () { rmode = 'forgot'; pending = ''; msg.textContent = ''; show(); e.focus(); });
     var tsc = termsScroller(tc);
     [ln, le, lp, lc, tsc, lt, go, msg].forEach(function (x) { f.appendChild(x); });
-    [head, sub, g, or, f, swap, again].forEach(function (x) { card.appendChild(x); });
+    [head, sub, g, or, f, forgot, swap, again].forEach(function (x) { card.appendChild(x); });
     host.appendChild(card);
     function show() {
+      if (rmode) {
+        var rs = rmode === 'reset';
+        head.textContent = rs ? 'Set a new password' : 'Reset your password';
+        sub.textContent = rs ? 'We sent a 6-digit code to ' + pending + '. Type it and your new password (check spam too).' : 'Type your account email and we will send you a code to set a new password.';
+        ln.hidden = lt.hidden = tsc.hidden = true; tc.required = n.required = false;
+        le.hidden = rs; e.required = !rs; lc.hidden = !rs; c.required = rs; lp.hidden = !rs; p.required = rs; p.autocomplete = 'new-password';
+        lp.querySelector('.hint') || lp.appendChild(el('span', '', 'hint')); lp.querySelector('.hint').textContent = 'New password, at least 8 characters.';
+        go.textContent = rs ? 'Set new password and sign in' : 'Email me a reset code';
+        swap.textContent = 'Back to sign in'; again.hidden = !rs; forgot.hidden = true;
+        return;
+      }
+      forgot.hidden = mode !== 'login' || !!pending;
       var code = !!pending;
       head.textContent = code ? 'Check your email' : mode === 'signup' ? 'Create your account' : 'Sign in';
       ln.hidden = code || mode !== 'signup'; lt.hidden = code || mode !== 'signup'; tsc.hidden = code || mode !== 'signup'; tc.required = !code && mode === 'signup'; n.required = !code && mode === 'signup'; le.hidden = code; lp.hidden = code; lc.hidden = !code; g.hidden = code || !!g.dataset.off; or.hidden = code || !!or.dataset.off;
@@ -169,10 +184,24 @@
       again.hidden = !code;
       if (code) { sub.textContent = 'We sent a 6-digit code to ' + pending + '. It works for 20 minutes (check spam too).'; c.focus(); } else sub.textContent = lead || '';
     }
-    swap.addEventListener('click', function () { if (pending) pending = ''; else mode = mode === 'signup' ? 'login' : 'signup'; msg.textContent = ''; show(); });
-    again.addEventListener('click', function () { api('/api/auth', { do: 'resend', email: pending }).then(function () { msg.textContent = 'A new code is on its way.'; }); });
+    swap.addEventListener('click', function () { if (rmode) { rmode = ''; pending = ''; mode = 'login'; } else if (pending) pending = ''; else mode = mode === 'signup' ? 'login' : 'signup'; msg.textContent = ''; show(); });
+    again.addEventListener('click', function () { api('/api/auth', { do: rmode ? 'forgot' : 'resend', email: pending }).then(function () { msg.textContent = 'A new code is on its way.'; }); });
     f.addEventListener('submit', function (ev) {
       ev.preventDefault();
+      if (rmode === 'forgot') {
+        go.disabled = true; msg.textContent = 'Sending…';
+        api('/api/auth', { do: 'forgot', email: e.value }).then(function (r) { go.disabled = false; if (r.error) { msg.textContent = r.error; return; } pending = e.value.trim().toLowerCase(); rmode = 'reset'; p.value = ''; c.value = ''; msg.textContent = 'If that email has an account, a code is on its way.'; show(); c.focus(); }).catch(function () { go.disabled = false; msg.textContent = 'Could not reach the site. Try again.'; });
+        return;
+      }
+      if (rmode === 'reset') {
+        go.disabled = true; msg.textContent = 'Saving your new password…';
+        api('/api/auth', { do: 'reset', email: pending, code: c.value, password: p.value }).then(twoStep).then(function (r) {
+          go.disabled = false;
+          if (r.token) { keep(r.token); rmode = ''; msg.textContent = ''; afterSignIn(r, function () { done(r.token, false); }); return; }
+          msg.textContent = r.error || 'Could not set your password.';
+        }).catch(function () { go.disabled = false; msg.textContent = 'Could not reach the site. Try again.'; });
+        return;
+      }
       if (!pending && mode === 'signup' && !tc.checked) { msg.textContent = tc.disabled ? 'Scroll to the end of the Terms of Service, then tick the box to agree.' : 'Tick the box to agree to the Terms of Service.'; return; }
       go.disabled = true; msg.textContent = pending ? 'Checking…' : mode === 'signup' ? 'Creating your account…' : 'Signing in…';
       var body = pending ? { do: 'verify', email: pending, code: c.value } : { do: mode, email: e.value, password: p.value, name: n.value, agree: tc.checked };
