@@ -12,6 +12,23 @@
 .ohead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:flex-start}
 .stat{font-family:'IBM Plex Mono',monospace;font-size:13px;letter-spacing:.06em;background:#C9A45C;color:#101726;padding:6px 12px;font-weight:500}
 .list{display:flex;flex-direction:column;gap:16px;max-width:760px}
+.bbw{display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px 0 6px}
+.bbstage{position:relative;width:min(320px,80vw);aspect-ratio:1/1;border-radius:16px;overflow:hidden;background:#06100A}
+.bbbox,.bbpic,.bbburst{position:absolute;inset:0;width:100%;height:100%}
+.bbbox{cursor:pointer;transition:transform 1.4s cubic-bezier(.3,1.4,.5,1),opacity 1.2s ease;transform-origin:50% 80%}
+.bbburst{background:radial-gradient(circle at 50% 45%,#fff6d0 0,#F3D58A 18%,rgba(243,213,138,0) 60%);opacity:0;transform:scale(.2);transition:opacity 1s ease,transform 1.4s ease;pointer-events:none}
+.bbout{position:absolute;inset:0;opacity:0;transform:scale(.6) translateY(20px);transition:opacity 1.2s ease .2s,transform 1.4s cubic-bezier(.2,1.3,.4,1) .2s;display:flex;flex-direction:column}
+.bbpic{position:relative;inset:auto;height:auto;flex:1;min-height:0;object-fit:cover;background:#11261C}
+.bbname{background:rgba(6,16,10,.85);color:#F6DE9A;font-weight:800;padding:8px 10px;text-align:center}
+.bbw.shake .bbbox{animation:bbsh 1.8s ease-in-out}
+@keyframes bbsh{0%,100%{transform:rotate(0)}10%{transform:rotate(-3deg)}20%{transform:rotate(3deg)}30%{transform:rotate(-5deg) scale(1.02)}40%{transform:rotate(5deg) scale(1.02)}50%{transform:rotate(-7deg) scale(1.04)}60%{transform:rotate(7deg) scale(1.04)}70%{transform:rotate(-4deg) scale(1.06)}80%{transform:rotate(4deg) scale(1.06)}90%{transform:rotate(-2deg) scale(1.08)}}
+.bbw.lift .bbbox,.bbw.open .bbbox{transform:translateY(-12%) scale(1.25);opacity:0}
+.bbw.lift .bbburst{opacity:1;transform:scale(1.6)}
+.bbw.open .bbburst{opacity:.25;transform:scale(1.6)}
+.bbw.open .bbout{opacity:1;transform:none}
+.bbbtn{background:#d4af37;color:#111;font-weight:800;border:0;border-radius:999px;padding:12px 20px;font-size:16px;cursor:pointer;min-height:44px}
+.bbbtn:disabled{opacity:.6}
+@media (prefers-reduced-motion:reduce){.bbbox,.bbburst,.bbout{transition:none}}
 </style>
 </head>
 <body>
@@ -155,6 +172,29 @@
       if (!data.signed) { var sa = el('a', null, 'Read and sign now'); sa.href = '/sign.html?email=' + encodeURIComponent(data.email) + '&next=' + encodeURIComponent('/account.html'); ag.appendChild(sa); }
       list.appendChild(ag);
     }
+    // A paid Blind Box: tap the box, it shakes, the lid lifts in a burst of light, and the piece appears.
+    function blindOpen(o, h2) {
+      var key = 'bbopen-' + o.invoice, seen = false; try { seen = localStorage.getItem(key) === '1'; } catch (x) {}
+      var w = el('div', 'bbw'), stage = el('div', 'bbstage'), boxImg = el('img'), burst = el('div', 'bbburst'), out = el('div', 'bbout');
+      boxImg.src = '/blindbox.svg'; boxImg.alt = 'Your Blind Box, unopened'; boxImg.className = 'bbbox';
+      var pic = el('img'); pic.alt = o.reveal.name; if (o.reveal.photo) pic.src = o.reveal.photo; pic.className = 'bbpic';
+      var nm = el('div', 'bbname', o.reveal.name);
+      out.appendChild(pic); out.appendChild(nm);
+      stage.appendChild(burst); stage.appendChild(boxImg); stage.appendChild(out); w.appendChild(stage);
+      var btn = el('button', 'bbbtn', '🎁 Tap to open your Blind Box'); btn.type = 'button'; w.appendChild(btn);
+      var done = function () { w.classList.add('open'); btn.textContent = '↻ Watch it open again'; h2.textContent = '🎁 ' + o.reveal.name + ' x ' + o.units; try { localStorage.setItem(key, '1'); } catch (x) {} };
+      var play = function () {
+        w.classList.remove('open', 'shake', 'lift'); void w.offsetWidth; btn.disabled = true;
+        var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (still) { done(); btn.disabled = false; return; }
+        w.classList.add('shake');
+        setTimeout(function () { w.classList.remove('shake'); w.classList.add('lift'); }, 1800);
+        setTimeout(function () { w.classList.remove('lift'); done(); btn.disabled = false; }, 3300);
+      };
+      btn.addEventListener('click', play); boxImg.addEventListener('click', function () { if (!btn.disabled) play(); });
+      if (seen) done();
+      return w;
+    }
     data.orders.forEach(function (o) {
       var card = el('section', 'card order');
       var head = el('div', 'ohead'), left = el('div');
@@ -162,6 +202,7 @@
       left.appendChild(el('h2', null, o.product + ' x ' + o.units));
       head.appendChild(left); head.appendChild(el('div', 'stat', (o.status || 'Received').toUpperCase()));
       card.appendChild(head);
+      if (o.reveal) card.appendChild(blindOpen(o, left.querySelector('h2')));
       var rows = el('div', 'rows');
       rows.appendChild(row('Placed', o.placed));
       rows.appendChild(row('Paid with', o.plan));
