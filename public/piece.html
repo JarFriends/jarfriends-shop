@@ -76,6 +76,28 @@
     if (p.seller && !p.nft) meta.appendChild(el('span', p.returns && p.returns !== 'no' ? '↩️ Returns within ' + p.returns + ' days' : 'No returns', 'pc-chip'));
     if (p.party) meta.appendChild(el('span', '🎉 Party pricing: the price drops as more sell', 'pc-chip'));
     info.appendChild(meta);
+    // Party pricing: every price level, how many have to sell to reach it, and where the party stands now.
+    if (p.party) {
+      var pt = el('div'); pt.setAttribute('aria-live', 'polite'); pt.style.cssText = 'border:1px solid #d4af37;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:#0E2016'; info.appendChild(pt);
+      var money = function (c) { return '$' + (c / 100).toFixed(2); };
+      fetch('/api/market?do=party&id=' + encodeURIComponent(p.id)).then(function (r) { return r.json(); }).then(function (st) {
+        if (!st || !st.tiers) { pt.remove(); return; }
+        var hd = el('b', '🎉 Party price levels'); hd.style.color = '#d4af37'; pt.appendChild(hd);
+        pt.appendChild(el('div', st.sold + ' sold so far' + (st.ended ? ' · the party has ended' : ' · ends ' + new Date(st.ends).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })), 'small dim'));
+        var rows = [{ need: 0, off: 0, price: st.price, reached: true, start: true }].concat(st.tiers), cur = rows.filter(function (t) { return t.reached; }).pop();
+        var tb = el('div'); tb.setAttribute('role', 'table'); tb.style.cssText = 'display:flex;flex-direction:column;gap:6px';
+        rows.forEach(function (t) {
+          var r = el('div'); r.setAttribute('role', 'row'); var on = t === cur;
+          r.style.cssText = 'display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;' + (on ? 'background:#d4af37;color:#111;font-weight:800' : t.reached ? 'background:#11261C;opacity:.75' : 'background:#11261C');
+          var l = el('span', t.start ? 'Starting price' : 'When ' + t.need + ' sell'); l.setAttribute('role', 'cell');
+          var rr = el('span', money(t.price) + (t.off ? ' (' + t.off + '% off)' : '') + (on ? ' ← now' : t.reached ? ' ✓' : '')); rr.setAttribute('role', 'cell');
+          r.appendChild(l); r.appendChild(rr); tb.appendChild(r);
+        });
+        pt.appendChild(tb);
+        if (st.next && !st.ended) pt.appendChild(el('div', '🔓 ' + st.next.more + ' more to unlock ' + money(rows.filter(function (t) { return t.need === st.next.need; })[0].price) + ' for everyone.', 'small'));
+        pt.appendChild(el('div', 'Everyone pays the final level: if the price drops after you buy, you get the difference back.', 'small dim'));
+      }).catch(function () { pt.remove(); });
+    }
     // Other shoppers who want it (filled in by nav.js): 'In 2 carts · 1 offer out'.
     var bz = el('div', '', 'jf-buzz'); bz.id = 'pcBuzz'; bz.hidden = true; bz.style.fontSize = '14px'; info.appendChild(bz);
     // Buy now, Add to cart, Offer, Trade, Ask.
