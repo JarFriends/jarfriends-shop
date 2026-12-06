@@ -169,6 +169,14 @@ fieldset[hidden]{display:none}
   }
   // A checkout link from an accepted offer carries ?offer=... and locks the item, quantity and price.
   var offerTok = new URLSearchParams(location.search).get('offer'), deal = null;
+  // A piece in a running party: swap to the party price (a 30-minute key, like an accepted offer) before checkout shows.
+  (function () {
+    var qs0 = new URLSearchParams(location.search), pid0 = qs0.get('product');
+    if (offerTok || !pid0) return;
+    fetch('/api/market?do=party-quote&id=' + encodeURIComponent(pid0) + '&q=' + Math.max(1, Number(qs0.get('q')) || 1), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
+      if (r && r.key) location.replace('/order.html?offer=' + encodeURIComponent(r.key));
+    }).catch(function () {});
+  })();
   // The offer card (accepted or countered): price, saving, shipping, time left, photo, checkout, history.
   function offerCard(d) {
     var E = function (t, x, c) { var e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.style.cssText = c; return e; };

@@ -82,6 +82,8 @@
       var money = function (c) { return '$' + (c / 100).toFixed(2); };
       fetch('/api/market?do=party&id=' + encodeURIComponent(p.id)).then(function (r) { return r.json(); }).then(function (st) {
         if (!st || !st.tiers) { pt.remove(); return; }
+        // Show the party price a buyer pays now, on the price and on the Slide to buy button.
+        if (!st.ended) { var pp = info.querySelector('.pc-price'); if (pp && st.onePrice !== st.price) { pp.textContent = money(st.onePrice) + ' '; var was = el('s', money(st.price)); was.style.cssText = 'font-size:20px;color:#8FA399'; pp.appendChild(was); } if (lab) lab.textContent = '🎉 Slide to buy at the party price · ' + money(st.onePrice); }
         var hd = el('b', '🎉 Party price levels'); hd.style.color = '#d4af37'; pt.appendChild(hd);
         pt.appendChild(el('div', st.sold + ' sold so far' + (st.ended ? ' · the party has ended' : ' · ends ' + new Date(st.ends).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })), 'small dim'));
         var rows = [{ need: 0, off: 0, price: st.price, reached: true, start: true }].concat(st.tiers), cur = rows.filter(function (t) { return t.reached; }).pop();
