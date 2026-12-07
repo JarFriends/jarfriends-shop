@@ -93,7 +93,9 @@ async function intlRate(seller, listing, to, qty, value, item, quoteOnly) {
   const cd = await shippo('/customs/declarations/', {
     contents_type: 'MERCHANDISE', non_delivery_option: 'RETURN', certify: true, certify_signer: from.name, incoterm: 'DDU', eel_pfc: 'NOEEI_30_37_a',
     items: [{ description: ('Collectible ' + String(item || 'collectible')).slice(0, 30), quantity: Math.max(1, Number(qty) || 1), net_weight: String(parcel.weight), mass_unit: 'oz',
-      value_amount: (Math.max(100, Number(value) || 0) / 100).toFixed(2), value_currency: 'USD', origin_country: from.country || 'US' }]
+      value_amount: (Math.max(100, Number(value) || 0) / 100).toFixed(2), value_currency: 'USD', origin_country: from.country || 'US',
+      // EU product identifiers (required from 1 Nov 2026): the piece's own code as the SKU and the maker's code.
+      sku_code: String((listing && listing.id) || 'VEEFAM').slice(0, 35), manufacturer_code: String((listing && (listing.mfrCode || listing.id)) || 'VEEFAM').slice(0, 35) }]
   });
   const s = await shippo('/shipments/', { address_from: from, address_to: to, parcels: [parcel], customs_declaration: cd.object_id, async: false });
   const rates = (Array.isArray(s.rates) ? s.rates : []).filter((r) => r && r.object_id && Number(r.amount) > 0);
