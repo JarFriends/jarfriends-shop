@@ -397,7 +397,7 @@ async function reviewNudge(now, mail) {
       m.revNudge = now; sent++;
     }
     if (!m.brevNudge && !(await store.read('breviews/' + r.seller + '/' + r.n + '.json'))) {
-      await mail(s.email, 'Rate your buyer for order ' + r.n, ['How was ' + (r.buyer || 'the buyer') + ' on order ' + r.n + ' (' + r.product + ')?', '', 'Your rating helps other sellers know who they are dealing with. It takes two seconds.', '', 'Rate them in your Seller Hub, Orders: ' + host + '/seller.html#orders'], 'brev-nudge-' + r.n).catch(() => null);
+      await mail(s.email, 'Rate your buyer for order ' + r.n, ['How was ' + (r.buyer || 'the buyer') + ' on order ' + r.n + ' (' + r.product + ')?', '', 'Your rating helps other sellers know who they are dealing with. It takes two seconds.', '', 'Rate them here: ' + host + '/seller.html#order-' + r.n], 'brev-nudge-' + r.n).catch(() => null);
       m.brevNudge = now; sent++;
     }
     if (m.revNudge || m.brevNudge) await store.write(mk, m);

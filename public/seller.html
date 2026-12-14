@@ -26,7 +26,7 @@
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); }, el = JF.el;
-  var tok = JF.token(), D = null, tab = (/^#(owe|orders|offers|payouts|trades|messages|listings|settings)$/.test(location.hash) ? location.hash.slice(1) : /^#(add|bulk)$/.test(location.hash) ? 'listings' : (window.V2VMenu && V2VMenu.phone() ? 'menu' : 'overview')), editing = null, adding = false, bulkOn = false, BULK = [], openEbay = false, pendingEdit = '';
+  var tok = JF.token(), D = null, tab = (location.hash === '#rate' ? 'orders' : /^#(owe|orders|offers|payouts|trades|messages|listings|settings)$/.test(location.hash) ? location.hash.slice(1) : /^#(add|bulk)$/.test(location.hash) ? 'listings' : (window.V2VMenu && V2VMenu.phone() ? 'menu' : 'overview')), editing = null, adding = false, bulkOn = false, BULK = [], openEbay = false, pendingEdit = '';
   if (location.hash === '#add') adding = true; if (location.hash === '#bulk') bulkOn = true; if (location.hash === '#tour') setTimeout(function () { if (window.V2VTour) V2VTour.start(); }, 1500);
   // The owner can open any seller's portal from the back office: seller.html?as=<shop>. Uses the back-office key.
   var AS = new URLSearchParams(location.search).get('as') || '', AK = '';
@@ -1695,7 +1695,7 @@
       st.appendChild(el('div', (o.buyer || 'Buyer') + ' · ' + JF.cents(o.gross) + ' · ' + new Date(o.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + (o.cancelled ? ' · cancelled' : ''), 'small dim')); sum.appendChild(st);
       var chev = el('span', '▸'); sum.appendChild(chev);
       c.hidden = true; sum.addEventListener('click', function () { c.hidden = !c.hidden; chev.textContent = c.hidden ? '▸' : '▾'; });
-      var wrap = el('div'); wrap.style.cssText = 'display:flex;flex-direction:column;gap:6px'; wrap.appendChild(sum); wrap.appendChild(c); wrap.dataset.n = o.n; G[k][1].push(wrap);
+      var wrap = el('div'); wrap.style.cssText = 'display:flex;flex-direction:column;gap:6px'; wrap.appendChild(sum); wrap.appendChild(c); wrap.dataset.n = o.n; wrap.dataset.rate = o.paid && o.tracking && !o.buyerRated && !o.cancelled ? '1' : ''; G[k][1].push(wrap);
       wrap.open = function () { c.hidden = false; chev.textContent = '▾'; };
     });
     var pick = function (k) {
@@ -1706,6 +1706,13 @@
     };
     pick(window.__ordTab && G[window.__ordTab] ? window.__ordTab : G.ship[1].length ? 'ship' : G.pay[1].length ? 'pay' : 'done');
     // Opening an order from a link (#order-N): switch to its list and open it.
+    // From 'Rate your buyer': the Shipped list, with every order still waiting for a rating opened.
+    if (location.hash === '#rate') {
+      pick('done'); var firstR = null;
+      G.done[1].forEach(function (w) { if (w.dataset.rate) { w.open(); firstR = firstR || w; } });
+      if (firstR) setTimeout(function () { firstR.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300);
+      else gBox.insertBefore(el('div', '✓ You have rated every buyer of a shipped order.', 'small'), gBox.firstChild);
+    }
     window.V2VOpenOrder = function (n) { Object.keys(G).forEach(function (g) { G[g][1].forEach(function (w) { if (w.dataset.n === n) { pick(g); w.open(); } }); }); };
   }
   // Cancel an order that has not shipped: the piece goes back on sale and the buyer is refunded.

@@ -699,7 +699,7 @@ module.exports = async (req, res) => {
         add(rows.filter((r) => r.directPay && !r.paid && !/crypto/i.test(r.pay || '')).length, 'Buyer paid you directly: confirm it arrived', '/seller.html#payouts');
         add(trades.filter((t) => t.status === 'pending').length, 'Trade offer to answer', '/seller.html#trades');
         try { const { list: lsR } = await import('@vercel/blob'), rated = {}; ((await lsR({ prefix: 'breviews/' + shop.slug + '/', limit: 1000 })).blobs || []).forEach((x) => { rated[(/([^\/]+)\.json$/.exec(x.pathname) || [])[1]] = 1; });
-          add(rows.filter((r) => M.completed(r) && r.email && !rated[r.n] && Date.now() - (r.shippedAt || r.at || 0) > 3 * 864e5).length, 'Rate your buyer', '/seller.html#orders'); } catch (e) { /* extra */ }
+          add(rows.filter((r) => M.completed(r) && r.email && !rated[r.n] && Date.now() - (r.shippedAt || r.at || 0) > 3 * 864e5).length, 'Rate your buyer', '/seller.html#rate'); } catch (e) { /* extra */ }
         const t = M.totals(rows, outs); if (t.feeOwed > 0) items.push({ n: 1, text: 'You owe VeeFam ' + '$' + usd(t.feeOwed) + ' in fees', link: '/seller.html#owe' });
       }
       return res.json({ items: items, total: items.reduce((a, x) => a + x.n, 0) });
