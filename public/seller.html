@@ -1119,6 +1119,10 @@
       ov.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
     });
     f.appendChild(bbWrap);
+    // Sale: a percent off, shown on the site as the old price crossed out and a "-10%" tag.
+    var saleIn = input('number', p && p.salePct ? String(p.salePct) : '', { min: '0', max: '90', step: '1', inputmode: 'numeric', placeholder: 'e.g. 10' });
+    var saleF = field('🏷️ Sale: percent off (leave empty for no sale)', saleIn); f.appendChild(saleF);
+    f.appendChild(el('div', 'Buyers see the price crossed out, the sale price and a "-10%" tag. Not for auctions or party pricing.', 'small dim'));
     var resIn = input('text'); resIn.placeholder = 'buyer@email.com or Jay Johnson'; resIn.value = (p && (p.reservedShow || (p.reservedFor || []).join(', '))) || '';
     f.appendChild(field('🔒 Reserve for specific buyers (optional)', resIn, 'Type their email or their name as it is on their V2V account (commas between several). Only they can buy it, signed in. It stays off the market; send them the link to the piece. Email is the safest.'));
     var cost = input('number', p && p.cost != null ? p.cost : '', { min: '0', step: '0.01', inputmode: 'decimal', placeholder: 'Optional' });
@@ -1186,7 +1190,7 @@
     c.appendChild(f);
     f.addEventListener('submit', function (ev) {
       ev.preventDefault(); go.disabled = true; m.textContent = 'Saving…';
-      JF.api('/api/market', { do: 'listing', t: tok, as: AS, ak: AK, id: p ? p.id : '', cost: cost.value, name: name.value, desc: desc.value, price: price.value, stock: mode.value === 'auction' ? 1 : stock.value, shipping: ship.value, shipMode: shipMode.value, returns: returns.value, pkgPreset: pf.read().preset, pkgOz: pf.read().oz, pkgL: pf.read().l, pkgW: pf.read().w, pkgH: pf.read().h, section: sec.value, hidden: hidden.checked, mode: mode.value, hours: hoursOut(), extend: extB.checked, reserve: resIn.value, blind: bbB.checked, clues: bbClues.map(function (c) { return c.value; }), minOffer: mode.value === 'auction' ? '' : minOffer.value, party: partyVal() }).then(function (r) {
+      JF.api('/api/market', { do: 'listing', t: tok, as: AS, ak: AK, id: p ? p.id : '', cost: cost.value, name: name.value, desc: desc.value, price: price.value, stock: mode.value === 'auction' ? 1 : stock.value, shipping: ship.value, shipMode: shipMode.value, returns: returns.value, pkgPreset: pf.read().preset, pkgOz: pf.read().oz, pkgL: pf.read().l, pkgW: pf.read().w, pkgH: pf.read().h, section: sec.value, hidden: hidden.checked, mode: mode.value, hours: hoursOut(), extend: extB.checked, sale: saleIn.value || 0, reserve: resIn.value, blind: bbB.checked, clues: bbClues.map(function (c) { return c.value; }), minOffer: mode.value === 'auction' ? '' : minOffer.value, party: partyVal() }).then(function (r) {
         if (r.error) { go.disabled = false; m.textContent = r.error; return; }
         var file = photo.files && photo.files[0];
         if (!file) { if (moreQ.length) m.textContent = 'Uploading the photos…'; return upMore(r.listing.id).then(finish); }

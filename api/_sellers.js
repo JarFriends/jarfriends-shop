@@ -201,7 +201,10 @@ async function products() {
   const sellers = {};
   (await all()).forEach((s) => { sellers[s.slug] = s; });
   return (await listings()).filter((p) => sellers[p.seller] && sellers[p.seller].status === 'approved' && !p.hidden)
-    .map((p) => { const o = Object.assign({}, p, { section: sectionOf(p), sellerName: sellers[p.seller].name, shelf: false, paypal: sellers[p.seller].based !== 'intl' && !!String((sellers[p.seller].directPay || {}).paypal || '').trim(), prefPay: sellers[p.seller].based === 'intl' ? '' : (sellers[p.seller].directPay || {}).preferred || '' }); delete o.cost; if (p.blind) blindMask(o); return o; }); // cost is private to the seller
+    .map((p) => { const o = Object.assign({}, p, { section: sectionOf(p), sellerName: sellers[p.seller].name, shelf: false, paypal: sellers[p.seller].based !== 'intl' && !!String((sellers[p.seller].directPay || {}).paypal || '').trim(), prefPay: sellers[p.seller].based === 'intl' ? '' : (sellers[p.seller].directPay || {}).preferred || '' }); delete o.cost; if (p.blind) blindMask(o);
+      // A sale price is the price everywhere (cards, piece page, checkout); the listed price is kept as "was".
+      if (p.salePct && !p.party && !p.auction) { o.was = Number(p.price); o.price = Math.round(Number(p.price) * (100 - p.salePct)) / 100; o.salePct = p.salePct; }
+      return o; }); // cost is private to the seller
 }
 // What the public sees of a Blind Box: the box, the clues and the price. The real title and photos stay with the seller.
 function blindMask(o) {
@@ -283,6 +286,8 @@ async function saveListing(seller, f) {
   if (was && Number(was.price) !== Number(price)) p.bumped = Date.now();
   // Reserved: only these buyers (by the email they sign in with) can buy it; it stays off the market lists.
   // Each entry is an email or a buyer's name (as on their V2V account); commas separate them.
+  // A sale: a percent off the listed price (1 to 90), shown as a crossed-out price and a "-10%" tag.
+  if (f.sale !== undefined) { const sp = Math.round(Number(f.sale) || 0); if (sp >= 1 && sp <= 90) p.salePct = sp; else delete p.salePct; }
   if (f.reserve !== undefined) {
     const parts = String(f.reserve || '').split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean).slice(0, 10);
     const em = parts.filter((e) => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(e)).map((e) => e.toLowerCase()), nm = parts.filter((e) => e.indexOf('@') < 0).map((e) => e.replace(/\s+/g, ' ').slice(0, 60));

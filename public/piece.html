@@ -69,7 +69,8 @@
     var info = el('div', null, 'pc-info'); box.appendChild(info);
     if (p.section) info.appendChild(el('div', p.section.toUpperCase(), 'mono gold'));
     info.appendChild(el('h1', p.name));
-    info.appendChild(el('div', '$' + Number(p.price).toFixed(2), 'pc-price'));
+    var pcp = el('div', '$' + Number(p.price).toFixed(2) + ' ', 'pc-price'); info.appendChild(pcp);
+    if (p.sale && p.was) { var pw = el('s', '$' + Number(p.was).toFixed(2)); pw.style.cssText = 'font-size:20px;color:#8FA399'; pcp.appendChild(pw); var pt0 = el('span', ' -' + p.sale + '% OFF'); pt0.style.cssText = 'margin-left:8px;background:#E5484D;color:#fff;font:800 14px/1 Archivo,sans-serif;border-radius:999px;padding:5px 10px;vertical-align:middle'; pcp.appendChild(pt0); }
     var meta = el('div', null, 'pc-meta');
     meta.appendChild(el('span', p.left > 1 ? p.left + ' available' : p.left === 1 ? 'Only 1 left' : 'Sold out', 'pc-chip' + (p.left <= 1 ? ' low' : '')));
     meta.appendChild(el('span', p.nft ? 'No shipping (NFT)' : p.calc ? '+ shipping, priced at checkout' : Number(p.ship) > 0 ? '+ $' + Number(p.ship).toFixed(2) + ' shipping' : 'Free shipping', 'pc-chip'));
