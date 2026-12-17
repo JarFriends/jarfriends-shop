@@ -287,7 +287,8 @@ async function saveListing(seller, f) {
   // Reserved: only these buyers (by the email they sign in with) can buy it; it stays off the market lists.
   // Each entry is an email or a buyer's name (as on their V2V account); commas separate them.
   // A sale: a percent off the listed price (1 to 90), shown as a crossed-out price and a "-10%" tag.
-  if (f.sale !== undefined) { const sp = Math.round(Number(f.sale) || 0); if (sp >= 1 && sp <= 90) p.salePct = sp; else delete p.salePct; }
+  // Putting a piece on sale (or changing the percent) moves it back to the top of Newest, like a price change.
+  if (f.sale !== undefined) { const sp = Math.round(Number(f.sale) || 0), had = p.salePct || 0; if (sp >= 1 && sp <= 90) p.salePct = sp; else delete p.salePct; if ((p.salePct || 0) !== had && p.salePct) p.bumped = Date.now(); }
   if (f.reserve !== undefined) {
     const parts = String(f.reserve || '').split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean).slice(0, 10);
     const em = parts.filter((e) => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(e)).map((e) => e.toLowerCase()), nm = parts.filter((e) => e.indexOf('@') < 0).map((e) => e.replace(/\s+/g, ' ').slice(0, 60));
