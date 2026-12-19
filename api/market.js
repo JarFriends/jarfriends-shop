@@ -754,6 +754,19 @@ module.exports = async (req, res) => {
       return res.json({ ok: true });
     }
     if (what === 'trade-withdraw' && req.method === 'POST') { const r = await require('./_trades').withdraw(me, b.slug, b.id); return res.status(r.error ? 400 : 200).json(r); }
+    // ---------- Listing assistant (public/assist.html; see _assist.js) ----------
+    // A separate account a seller invited. It reaches only its own drafts in that one shop; every call re-checks the
+    // invite, so revoking in Seller Hub stops it on its next click. Not for the owner acting as a seller.
+    if (/^asst-/.test(what)) {
+      if (actAs) return res.status(403).json({ error: 'Open the assistant page signed in as the assistant account.' });
+      const A = require('./_assist');
+      if (what === 'asst-home') return res.json(await A.home(me));
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST.' });
+      const fn = { 'asst-save': A.save, 'asst-photo': A.photo, 'asst-discard': A.discard, 'asst-publish': A.publish }[what];
+      if (!fn) return res.status(404).json({ error: 'Not found.' });
+      const r = await fn(me, b);
+      return res.status(r.status || 200).json(Object.assign({}, r, { status: undefined }));
+    }
     let seller = await M.byEmail(me);
     // The owner's own shops (SEED_SELLERS) open only from the back office or an emailed sign-in link, never from a
     // password sign-in, since anyone could set a password for an email they do not own.
@@ -765,7 +778,7 @@ module.exports = async (req, res) => {
       const sold = {};
       rows.forEach((r) => { sold[r.pid] = (sold[r.pid] || 0) + r.q; });
       const listings = all.filter((p) => p.seller === seller.slug).sort((a, b2) => (b2.created || 0) - (a.created || 0))
-        .map((p) => Object.assign({}, p, { sold: sold[p.id] || 0, left: Math.max(0, p.stock - (sold[p.id] || 0)), photoUrl: p.photo ? '/api/photo?id=' + p.id + '&v=' + p.photo + (p.blind ? '&k=' + encodeURIComponent(require('./_lib').sign({ k: 'bph', id: p.id })) : '') : '', morePhotos: morePhotos(p) }));
+        .map((p) => Object.assign({}, p, { sold: sold[p.id] || 0, left: Math.max(0, p.stock - (sold[p.id] || 0)), photoUrl: p.photo ? '/api/photo?id=' + p.id + '&v=' + p.photo + (p.blind || p.lockPh ? '&k=' + encodeURIComponent(require('./_lib').sign({ k: 'bph', id: p.id })) : '') : '', morePhotos: morePhotos(p) }));
       // The seller ships their own orders, so they see the ship-to address, but only once the order is paid.
       const orders = rows.map((r) => Object.assign({}, r, r.paid ? {} : { ship: '', email: '' }));
       // Buyer ratings: which orders this seller already rated, and each buyer's average from every seller.
@@ -924,6 +937,18 @@ module.exports = async (req, res) => {
       const led = await M.ledger(seller.slug).catch(() => []);
       const paidRow = (o) => led.filter((x) => x.paid && x.pid === o.pid && String(x.email || '').toLowerCase() === String(o.email || '').toLowerCase() && (x.at || 0) >= (o.statusAt || o.at || 0) - 60000)[0];
       return res.json({ offers: all.slice(0, 100).map((o) => ({ paid: !!(o.paidOrder || paidRow(o)), paidN: o.paidOrder || ((paidRow(o) || {}).n || ''), note: o.note || '', n: o.n, pid: o.pid, item: o.item, q: o.q, offer: o.offer, list: o.list, buyer: o.buyer, pay: o.pay, status: o.status, at: o.at, until: o.until || 0, counter: o.counter || 0, paidOrder: o.paidOrder || '', email: (o.status === 'accepted' || o.status === 'countered') ? (o.email || '') : '', who: M.hashOf(o.email || '').slice(0, 10), events: offerEvents(o), t: o.status === 'pending' ? o.t : '' })) });
+    }
+    // The seller's listing assistant: who it is, whether it may publish, and the publish log. Revoke takes effect at once.
+    if (what === 'assist' || what === 'assist-set' || what === 'assist-revoke') {
+      if (!seller) return res.status(403).json({ error: 'Open a seller shop first.' });
+      const A = require('./_assist');
+      if (what === 'assist') return res.json(await A.forSeller(seller));
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST.' });
+      if (what === 'assist-revoke') return res.json(await A.revoke(seller));
+      const r = await A.invite(seller, b);
+      if (r.error) return res.status(400).json(r);
+      if (r.isNew) await mail(r.assistant.email, seller.name + ' added you as their listing assistant on VeeFam', [seller.name + ' added this account as the listing assistant for their VeeFam shop.', '', 'Sign in with this email and open: https://' + req.headers.host + '/assist.html', '', 'You can make draft listings and add photos. ' + (r.assistant.canPublish ? 'You can also publish a draft once the seller says yes to that exact version.' : 'The seller publishes them, or can let you publish later.')], 'assist-invite-' + seller.slug + '-' + M.hashOf(r.assistant.email)).catch(() => null);
+      return res.json(await A.forSeller(seller));
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST.' });
 

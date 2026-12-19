@@ -303,11 +303,17 @@ async function saveListing(seller, f) {
     } else { delete p.blind; delete p.clues; }
     await store.write('blind/' + id + '.json', { on: !!p.blind });
   }
+  await unlockIfLive(p);
   const drop = dropDue(p);
   await store.write('market/' + seller.slug + '/' + id + '.json', p);
   forget();
   if (drop) await dropAlert(seller, p);
   return { listing: p };
+}
+// A listing assistant's draft has private photos (lock/<id>.json, see _assist.js). Once it is live, by the seller
+// or by an allowed assistant, its photos are public like any other piece.
+async function unlockIfLive(p) {
+  if (p.lockPh && !p.hidden) { p.lockPh = false; await store.write('lock/' + p.id + '.json', { on: false }); }
 }
 // A 1/1 goes out once to the drops channel, as soon as it is public and has its photo.
 function dropDue(p) {
@@ -338,6 +344,7 @@ async function setListing(seller, id, fields) {
   if (!was || was.seller !== seller.slug) return null;
   const p0 = Number(was.price), p = Object.assign(was, fields, { updated: Date.now() });
   if (fields && fields.price != null && Number(fields.price) !== p0) p.bumped = Date.now();
+  await unlockIfLive(p);
   const drop = dropDue(p);
   await store.write('market/' + seller.slug + '/' + id + '.json', p);
   forget();

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Listing assistant · VeeFam</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/market.css">
+<style>
+.as-card{background:#11261C;border:1px solid #2E4A3B;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.as-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.as-ph{display:flex;gap:8px;flex-wrap:wrap}
+.as-ph img{width:96px;height:96px;object-fit:cover;border-radius:8px;background:#0B1712}
+.as-msg{white-space:pre-wrap;font-family:'IBM Plex Mono',monospace;font-size:14px;background:#0B1712;border:1px solid #2E4A3B;border-radius:10px;padding:12px;margin:0}
+.as-tag{align-self:flex-start;border:1px solid #C9A45C;color:#C9A45C;border-radius:999px;padding:3px 10px;font:700 12px/1.3 'IBM Plex Mono',monospace;letter-spacing:.08em}
+.as-tag.live{border-color:#3FB37F;color:#3FB37F}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap bar"><a class="brand" href="/" style="text-decoration:none">VeeFam</a><span class="mono dim">LISTING ASSISTANT</span></div></header>
+<main class="wrap page" style="gap:22px">
+  <div class="stack-s">
+    <div class="mono gold" id="who">LISTING ASSISTANT</div>
+    <h1 id="h1">Listing assistant</h1>
+    <div class="small" id="lead">Make draft listings for the shop that invited this account. Drafts stay private until they are published.</div>
+  </div>
+  <div id="signin" hidden></div>
+  <div id="app" style="display:flex;flex-direction:column;gap:18px"></div>
+</main>
+<script src="/jf.js"></script>
+<script>
+// The listing assistant's page: a seller invited this account (Seller Hub > Settings > Listing assistant).
+// Make a draft, add photos, copy the exact text to send the seller, and (only if the seller allowed it) publish the
+// version they said yes to. The server checks the invite on every click; see api/_assist.js.
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, el = JF.el, tok = JF.token(), S = null;
+  var money = function (v) { return '$' + Number(v || 0).toFixed(2); };
+  var post = function (body) { return JF.api('/api/market', Object.assign({ t: tok }, body)); };
+  var nonce = function () { var a = new Uint8Array(12); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); };
+  function shrink(file) {
+    return new Promise(function (ok, bad) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () { var k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.85)); };
+      img.onerror = function () { bad(new Error('That file is not a picture we can use.')); };
+      img.src = url;
+    });
+  }
+  function field(label, inp, hint) { var l = el('label', label); l.appendChild(inp); if (hint) l.appendChild(el('span', hint, 'hint')); return l; }
+  function inp(type, value, attrs) { var i = type === 'textarea' ? el('textarea') : el('input'); if (type !== 'textarea') i.type = type; if (value != null) i.value = value; Object.keys(attrs || {}).forEach(function (k) { i.setAttribute(k, attrs[k]); }); return i; }
+  function sel(opts, value) { var s = el('select'); opts.forEach(function (o) { var x = el('option', o[1]); x.value = o[0]; s.appendChild(x); }); if (value != null) s.value = value; return s; }
+  var SHIP = { free: 'Free shipping', calc: 'Shipping calculated at checkout' }, RET = { no: 'No returns', '14': 'Returns within 14 days', '30': 'Returns within 30 days' };
+  // The exact message for the seller: every field a buyer will see, and the version their yes applies to.
+  function summary(d) {
+    var sale = d.salePct ? d.salePct + '% off, so buyers pay ' + money(Math.round(d.price * (100 - d.salePct)) / 100) : 'none';
+    return ['VeeFam draft for ' + S.shop.name + ' · draft ' + d.id + ', version ' + d.ver,
+      '', 'Title: ' + d.name, 'Price: ' + money(d.price), 'Sale: ' + sale, 'How many: ' + d.stock,
+      'Shipping: ' + (d.shipMode === 'flat' ? money(d.shipping) + ' flat' : SHIP[d.shipMode] || 'Free shipping'),
+      'Returns: ' + (RET[d.returns] || 'No returns'), 'Category: ' + (d.section || 'not set'),
+      '', 'Description:', d.desc || '(none)', '', 'Photos: ' + d.photos.length + ' (attached)',
+      '', 'Reply YES to publish version ' + d.ver + ' exactly as shown. Any change makes a new version.'].join('\n');
+  }
+  function form(d) {
+    var f = el('form'); f.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+    var F = {
+      name: inp('text', d ? d.name : '', { maxlength: '120', required: '' }),
+      price: inp('number', d ? d.price : '', { min: '1', step: '0.01', required: '', inputmode: 'decimal' }),
+      sale: inp('number', d && d.salePct ? d.salePct : '', { min: '0', max: '90', step: '1', inputmode: 'numeric', placeholder: 'e.g. 10' }),
+      stock: inp('number', d ? d.stock : 1, { min: '1', max: '999', step: '1', required: '', inputmode: 'numeric' }),
+      section: sel([['', 'Pick a category']].concat((S.sections || []).map(function (x) { return [x, x]; })), d ? d.section : ''),
+      shipMode: sel([['free', 'Free shipping'], ['flat', 'Flat price'], ['calc', 'Calculated at checkout']], d ? d.shipMode : 'free'),
+      shipping: inp('number', d && d.shipMode === 'flat' ? d.shipping : '', { min: '0', step: '0.01', inputmode: 'decimal', placeholder: 'Flat shipping price' }),
+      returns: sel([['no', 'No returns'], ['14', 'Returns within 14 days'], ['30', 'Returns within 30 days']], d ? d.returns : 'no'),
+      desc: inp('textarea', d ? d.desc : '', { rows: '5', maxlength: '1200' })
+    };
+    f.appendChild(field('Title', F.name)); f.appendChild(field('Price (USD)', F.price)); f.appendChild(field('Sale: percent off (optional)', F.sale));
+    f.appendChild(field('How many', F.stock)); f.appendChild(field('Category', F.section)); f.appendChild(field('Shipping', F.shipMode));
+    var shipL = field('Flat shipping price', F.shipping); f.appendChild(shipL); var sh = function () { shipL.hidden = F.shipMode.value !== 'flat'; }; F.shipMode.addEventListener('change', sh); sh();
+    f.appendChild(field('Returns', F.returns)); f.appendChild(field('Description', F.desc));
+    var go = el('button', d ? 'Save changes (makes a new version)' : 'Create draft', 'solid'); go.type = 'submit'; f.appendChild(go);
+    var m = el('div', '', 'small'); m.setAttribute('role', 'status'); f.appendChild(m);
+    var key = nonce();
+    f.addEventListener('submit', function (ev) {
+      ev.preventDefault(); go.disabled = true; m.textContent = 'Saving…';
+      var body = { do: 'asst-save', name: F.name.value, price: F.price.value, sale: F.sale.value || 0, stock: F.stock.value, section: F.section.value, shipMode: F.shipMode.value, shipping: F.shipping.value, returns: F.returns.value, desc: F.desc.value };
+      if (d) body.id = d.id; else body.nonce = key;
+      post(body).then(function (r) { go.disabled = false; if (r.error) { m.textContent = r.error; return; } load(r.draft && r.draft.id); }).catch(function () { go.disabled = false; m.textContent = 'Could not reach the site. Try again.'; });
+    });
+    return f;
+  }
+  function card(d) {
+    var c = el('section', null, 'as-card'); c.id = 'd-' + d.id;
+    c.appendChild(el('div', d.live ? 'PUBLISHED · VERSION ' + d.pubVer : 'DRAFT · VERSION ' + d.ver, 'as-tag' + (d.live ? ' live' : '')));
+    c.appendChild(el('h2', d.name));
+    var ph = el('div', null, 'as-ph'); d.photos.forEach(function (u, i) { var a = el('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.download = d.id + '-' + (i + 1) + '.jpg'; var im = el('img'); im.src = u; im.alt = 'Photo ' + (i + 1) + ' of ' + d.name; a.appendChild(im); ph.appendChild(a); }); c.appendChild(ph);
+    if (d.live) { var lk = el('a', 'See it on VeeFam ›'); lk.href = '/piece.html?id=' + encodeURIComponent(d.id); c.appendChild(lk); return c; }
+    // Photos: the main one, then more (up to 8).
+    var up = el('div', null, 'as-row'), file = inp('file', null, { accept: 'image/*' }), um = el('span', '', 'small');
+    var upb = el('button', d.photos.length ? 'Add another photo' : 'Add the main photo', 'ghost'); upb.type = 'button';
+    upb.addEventListener('click', function () { file.click(); });
+    file.addEventListener('change', function () { var fl = file.files[0]; if (!fl) return; um.textContent = 'Uploading…'; shrink(fl).then(function (data) { return post({ do: 'asst-photo', id: d.id, data: data, extra: d.photos.length > 0 }); }).then(function (r) { if (r.error) { um.textContent = r.error; return; } load(d.id); }).catch(function (e) { um.textContent = e.message || 'Could not upload.'; }); });
+    file.hidden = true; up.appendChild(file); up.appendChild(upb); up.appendChild(um); c.appendChild(up);
+    var det = el('details'); det.appendChild(el('summary', 'Edit this draft')); det.appendChild(form(d)); c.appendChild(det);
+    // The exact text for the seller.
+    c.appendChild(el('b', 'Send the seller this text and the photos above:'));
+    var msg = el('pre', summary(d), 'as-msg'); c.appendChild(msg);
+    var cp = el('button', 'Copy the text', 'ghost'); cp.type = 'button'; cp.style.alignSelf = 'flex-start';
+    cp.addEventListener('click', function () { try { navigator.clipboard.writeText(msg.textContent); cp.textContent = '✓ Copied'; } catch (e) { cp.textContent = 'Select the text above and copy it'; } });
+    c.appendChild(cp);
+    // Publish: only with the seller's permission, only the version they said yes to.
+    var pb = el('div'); pb.style.cssText = 'display:flex;flex-direction:column;gap:8px;border-top:1px solid #2E4A3B;padding-top:12px';
+    if (!S.canPublish) pb.appendChild(el('div', 'This account cannot publish. The seller publishes drafts in Seller Hub, or can switch on “Can publish” for you.', 'small dim'));
+    else {
+      var ck = inp('checkbox'); ck.id = 'ok-' + d.id; var cl = el('label'); cl.style.cssText = 'flex-direction:row;align-items:center;gap:8px;font-weight:400'; cl.appendChild(ck); cl.appendChild(document.createTextNode('The seller replied yes to version ' + d.ver + ', exactly as in the text above.'));
+      var pub = el('button', 'Publish version ' + d.ver, 'solid'); pub.type = 'button'; pub.style.alignSelf = 'flex-start';
+      var pm = el('div', '', 'small'); pm.setAttribute('role', 'status');
+      pub.addEventListener('click', function () {
+        if (!ck.checked) { pm.textContent = 'Tick the box once the seller has said yes to this version.'; return; }
+        pub.disabled = true; pm.textContent = 'Publishing…';
+        post({ do: 'asst-publish', id: d.id, ver: d.ver }).then(function (r) { if (r.error) { pub.disabled = false; pm.textContent = r.error; return; } load(d.id); }).catch(function () { pub.disabled = false; pm.textContent = 'Could not reach the site. Try again: a repeat publishes nothing twice.'; });
+      });
+      pb.appendChild(cl); pb.appendChild(pub); pb.appendChild(pm);
+    }
+    c.appendChild(pb);
+    var dl = el('button', 'Delete this draft', 'ghost'); dl.type = 'button'; dl.style.alignSelf = 'flex-start';
+    dl.addEventListener('click', function () { if (!confirm('Delete this draft? It is not live, so nothing else changes.')) return; post({ do: 'asst-discard', id: d.id }).then(function (r) { if (r.error) alert(r.error); load(); }); });
+    c.appendChild(dl);
+    return c;
+  }
+  function load(focus) {
+    fetch('/api/market?do=asst-home&t=' + encodeURIComponent(tok), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (r) {
+      var app = $('app'); app.textContent = '';
+      if (r.needTerms) { app.appendChild(el('div', 'Sign the VeeFam Terms of Service first, then come back.', 'small')); var a = el('a', 'Read and sign the Terms', 'solid'); a.href = '/terms.html'; app.appendChild(a); return; }
+      if (r.error) { app.appendChild(el('div', r.error, 'small')); return; }
+      if (!r.shop) { app.appendChild(el('div', 'No shop has added this account as its listing assistant, or the seller removed it. Ask the seller to add this email in Seller Hub > Settings > Listing assistant.', 'small')); return; }
+      S = r; $('h1').textContent = 'Listing for ' + r.shop.name;
+      $('lead').textContent = r.canPublish ? 'You can make drafts and publish a draft once the seller says yes to that exact version.' : 'You can make drafts and add photos. The seller publishes them.';
+      var nw = el('section', null, 'as-card'); nw.appendChild(el('h2', 'New draft')); nw.appendChild(form(null)); app.appendChild(nw);
+      (r.drafts || []).forEach(function (d) { app.appendChild(card(d)); });
+      if (focus) { var t = $('d-' + focus); if (t) t.scrollIntoView({ block: 'start' }); }
+    }).catch(function () { $('app').textContent = 'Could not load. Refresh to try again.'; });
+  }
+  if (tok) load();
+  else { var b = $('signin'); b.hidden = false; JF.signInBox(b, 'Sign in with the email the seller added as their listing assistant.', function (t) { tok = t; b.hidden = true; load(); }); }
+})();
+</script>
+</body>
+</html>
