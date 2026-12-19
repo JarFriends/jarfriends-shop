@@ -1976,8 +1976,8 @@
     ab.appendChild(el('h2', '🤝 Listing assistant'));
     ab.appendChild(el('div', 'Let one separate account make draft listings for you at veefam.io/assist.html. It can add photos and change its own drafts. It cannot change your live listings or see your orders, payouts, buyers or settings. Drafts stay private until published.', 'small'));
     var abBody = el('div'); abBody.style.cssText = 'display:flex;flex-direction:column;gap:10px'; ab.appendChild(abBody);
-    var drawAssist = function (r) {
-      abBody.textContent = ''; var am = status();
+    var drawAssist = function (r, msg) {
+      abBody.textContent = ''; var am = status(); if (msg) am.textContent = msg;
       var em = input('email', r.assistant ? r.assistant.email : '', { placeholder: 'assistant@email.com', autocomplete: 'off' });
       var cpB = input('checkbox'); cpB.checked = !!(r.assistant && r.assistant.canPublish);
       var cpL = el('label'); cpL.style.cssText = 'flex-direction:row;align-items:flex-start;gap:8px;font-weight:400'; cpL.appendChild(cpB);
@@ -1988,7 +1988,7 @@
       if (r.assistant) { var rv = el('button', 'Remove assistant now', 'ghost'); rv.type = 'button'; row.appendChild(rv);
         rv.addEventListener('click', function () { if (!confirm('Remove ' + r.assistant.email + ' as your listing assistant? It stops working at once. Its drafts stay hidden in your listings.')) return; JF.api('/api/market', { do: 'assist-revoke', t: tok, as: AS, ak: AK }).then(function () { loadAssist(); }); }); }
       abBody.appendChild(row); abBody.appendChild(am);
-      sv.addEventListener('click', function () { sv.disabled = true; JF.api('/api/market', { do: 'assist-set', t: tok, as: AS, ak: AK, email: em.value, canPublish: cpB.checked }).then(function (x) { sv.disabled = false; if (x.error) { am.textContent = x.error; return; } drawAssist(x); am.textContent = '✓ Saved. We emailed them the link.'; }); });
+      sv.addEventListener('click', function () { sv.disabled = true; JF.api('/api/market', { do: 'assist-set', t: tok, as: AS, ak: AK, email: em.value, canPublish: cpB.checked }).then(function (x) { sv.disabled = false; if (x.error) { am.textContent = x.error; return; } drawAssist(x, '✓ Saved. We emailed them the link.'); }); });
       if (r.log && r.log.length) {
         abBody.appendChild(el('h3', 'Published by your assistant'));
         r.log.forEach(function (x) { abBody.appendChild(el('div', new Date(x.at).toLocaleString() + ' · ' + x.by + ' published "' + x.name + '" (version ' + x.ver + ') at $' + Number(x.price).toFixed(2) + (x.salePct ? ', ' + x.salePct + '% off' : '') + '. ' + x.approval + '.', 'small')); });
