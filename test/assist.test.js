@@ -155,15 +155,25 @@ test('with permission, an old version cannot publish newer content', async () =>
   assert.strictEqual(r.body.ver, 3);
   draft = changed.body.draft;
 });
+test('a change by the seller in Seller Hub also makes a new version', async () => {
+  const before = (await S.listings()).filter((x) => x.id === draft.id)[0].ver;
+  await POST(SELLER, Object.assign({ do: 'listing', id: draft.id, hidden: true }, draftBase, { price: '44' }));
+  const after = (await S.listings()).filter((x) => x.id === draft.id)[0];
+  assert.strictEqual(after.ver, before + 1);
+  const r = await POST(ASST, { do: 'asst-publish', id: draft.id, ver: before });
+  assert.strictEqual(r.code, 409, 'the old version cannot publish the seller-edited draft');
+  const back = await POST(ASST, Object.assign({ do: 'asst-save', id: draft.id }, draftBase, { price: '45' }));
+  draft = back.body.draft; assert.strictEqual(draft.ver, after.ver + 1);
+});
 test('publishing the right version goes live once; repeats return the same listing', async () => {
   const before = listingFiles('shop1').length;
-  const [a, b] = await Promise.all([POST(ASST, { do: 'asst-publish', id: draft.id, ver: 3 }), POST(ASST, { do: 'asst-publish', id: draft.id, ver: 3 })]);
-  const c = await POST(ASST, { do: 'asst-publish', id: draft.id, ver: 3 });
+  const [a, b] = await Promise.all([POST(ASST, { do: 'asst-publish', id: draft.id, ver: draft.ver }), POST(ASST, { do: 'asst-publish', id: draft.id, ver: draft.ver })]);
+  const c = await POST(ASST, { do: 'asst-publish', id: draft.id, ver: draft.ver });
   [a, b, c].forEach((r) => { assert.strictEqual(r.code, 200, JSON.stringify(r.body)); assert.strictEqual(r.body.id, draft.id); });
   assert.strictEqual(c.body.repeat, true);
   assert.strictEqual(listingFiles('shop1').length, before, 'no new listing files');
   const p = (await S.listings()).filter((x) => x.id === draft.id)[0];
-  assert.strictEqual(p.hidden, false); assert.strictEqual(p.price, 45); assert.strictEqual(p.pubVer, 3); assert.strictEqual(p.pubBy, ASST);
+  assert.strictEqual(p.hidden, false); assert.strictEqual(p.price, 45); assert.strictEqual(p.pubVer, draft.ver); assert.strictEqual(p.pubBy, ASST);
   // The public shop list (api/market.js shopItems) is cached for 15 seconds, so check its source.
   assert.ok((await S.products()).some((x) => x.id === draft.id), 'the published piece is in the shop');
   const pub = await photo({ id: draft.id, v: '1' });
@@ -171,13 +181,13 @@ test('publishing the right version goes live once; repeats return the same listi
   const log = await GET(SELLER, { do: 'assist' });
   const lines = log.body.log.filter((x) => x.id === draft.id);
   assert.strictEqual(lines.length, 1, 'one log line');
-  assert.strictEqual(lines[0].by, ASST); assert.strictEqual(lines[0].ver, 3);
+  assert.strictEqual(lines[0].by, ASST); assert.strictEqual(lines[0].ver, draft.ver);
   assert.ok(/not verified/.test(lines[0].approval), 'the log does not claim the approval was verified');
 });
 test('a published piece cannot be edited or re-published by the assistant', async () => {
   const e = await POST(ASST, Object.assign({ do: 'asst-save', id: draft.id }, draftBase, { price: '1' }));
   assert.strictEqual(e.code, 403);
-  const p = await POST(ASST, { do: 'asst-publish', id: draft.id, ver: 4 });
+  const p = await POST(ASST, { do: 'asst-publish', id: draft.id, ver: draft.ver + 1 });
   assert.strictEqual(p.code, 409);
 });
 test('revoking stops a signed-in assistant on its next click', async () => {

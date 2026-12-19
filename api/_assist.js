@@ -110,7 +110,7 @@ async function save(me, b) {
   const id = r.listing.id;
   if (!b.id) await store.write('assist/n/' + c.seller.slug + '/' + String(b.nonce).replace(/[^A-Za-z0-9]/g, '').slice(0, 40) + '.json', { id: id });
   await store.write('lock/' + id + '.json', { on: true });
-  const p = await M.setListing(c.seller, id, { hidden: true, asstDraft: true, draftBy: norm(me), lockPh: true, ver: ((was && was.ver) || 0) + 1 });
+  const p = await M.setListing(c.seller, id, { hidden: true, asstDraft: true, draftBy: norm(me), lockPh: true, ver: was ? Math.max(r.listing.ver || 0, (was.ver || 1) + 1) : 1 });
   return { draft: view(p) };
 }
 // A photo for the assistant's own draft: the main photo, or one more (up to 8 in all). Any change bumps the version.

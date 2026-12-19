@@ -303,6 +303,8 @@ async function saveListing(seller, f) {
     } else { delete p.blind; delete p.clues; }
     await store.write('blind/' + id + '.json', { on: !!p.blind });
   }
+  // Any change to a listing assistant's draft makes a new version, so an earlier "yes" cannot publish it.
+  if (was && was.asstDraft) p.ver = (was.ver || 1) + 1;
   await unlockIfLive(p);
   const drop = dropDue(p);
   await store.write('market/' + seller.slug + '/' + id + '.json', p);
@@ -344,6 +346,7 @@ async function setListing(seller, id, fields) {
   if (!was || was.seller !== seller.slug) return null;
   const p0 = Number(was.price), p = Object.assign(was, fields, { updated: Date.now() });
   if (fields && fields.price != null && Number(fields.price) !== p0) p.bumped = Date.now();
+  if (p.asstDraft && !(fields && 'ver' in fields)) p.ver = (p.ver || 1) + 1;
   await unlockIfLive(p);
   const drop = dropDue(p);
   await store.write('market/' + seller.slug + '/' + id + '.json', p);
