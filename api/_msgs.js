@@ -52,6 +52,19 @@ async function send(me, b, host) {
     if (!OK_ID.test(String(b.id))) return { error: 'That conversation was not found.' };
     t = await store.read(tKey(b.id)); side = await sideOf(t, me);
     if (!side) return { error: 'That conversation was not found.' };
+  } else if (b.order) {
+    // A seller writes to the buyer of one of their own orders (e.g. "sorry, it ships tomorrow"). Same thread as
+    // the buyer's own questions about that piece, so both sides see one conversation.
+    const shop = await M.byEmail(me);
+    if (!shop) return { error: 'Only the shop that sold it can message this buyer.' };
+    const o = (await M.ledger(shop.slug)).filter((r) => String(r.n) === String(b.order))[0];
+    if (!o || !o.email) return { error: 'That order was not found.' };
+    const buyer = String(o.email).toLowerCase(), pid = String(o.pid || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+    if (buyer === me) return { error: 'This is your own order.' };
+    const id = h(buyer) + '-' + shop.slug + '-' + pid;
+    t = (await store.read(tKey(id))) || { id: id, buyer: buyer, buyerName: tidy(String(o.buyer || '').split(' ')[0], 20) || firstName(buyer), seller: shop.slug, sellerName: shop.name, pid: pid, product: o.product || '', msgs: [], readB: 0, readS: 0, created: Date.now() };
+    side = 's';
+    await store.write('msgs/s/' + shop.slug + '/' + id + '.json', { id: id, at: Date.now() });
   } else {
     const shop = await M.bySlug(String(b.seller || ''));
     if (!shop || shop.status !== 'approved') return { error: 'That shop was not found.' };

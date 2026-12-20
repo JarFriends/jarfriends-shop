@@ -1645,6 +1645,13 @@
       c.appendChild(rows);
       if (o.paid) {
         var ship = el('div', null, 'addr'); ship.textContent = 'Ship to: ' + (o.buyer ? o.buyer + ', ' : '') + (o.ship || 'see the order'); c.appendChild(ship);
+        if (!o.tracking && !AS) {
+          var nsy = el('div'); nsy.style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid #C9A45C;border-radius:10px';
+          nsy.appendChild(el('span', '⏳ Not shipped yet', 'small'));
+          var chat = el('a', '💬 Message ' + (o.buyer ? o.buyer.split(' ')[0] : 'the buyer'), 'solid'); chat.style.cssText = 'text-decoration:none;padding:6px 12px;min-height:0';
+          chat.href = '/messages.html?order=' + encodeURIComponent(o.n) + '&name=' + encodeURIComponent(o.buyer || 'the buyer') + '&pid=' + encodeURIComponent(o.pid || '');
+          nsy.appendChild(chat); c.appendChild(nsy);
+        }
         if (o.tracking) {
           c.appendChild(el('div', 'Tracking: ' + o.tracking + ' · the buyer was emailed.', 'small'));
           if (o.labelPdf) labelLinks(c, o.n, false);

@@ -72,6 +72,7 @@ form.mg-say{display:flex!important;flex-direction:row!important;gap:10px!importa
     loadList().then(function () {
       if (qs.get('t')) openThread(qs.get('t'));
       else if (qs.get('to')) compose(qs.get('to'), qs.get('pid') || '');
+      else if (qs.get('order')) composeOrder(qs.get('order'), qs.get('name') || 'the buyer', qs.get('pid') || '');
     });
   }
   function loadList() {
@@ -155,6 +156,15 @@ form.mg-say{display:flex!important;flex-direction:row!important;gap:10px!importa
       setTimeout(function () { F.ta.focus(); }, 100);
       F.form.addEventListener('submit', function (ev) { ev.preventDefault(); send(F, { seller: slug, pid: p ? pid : '' }); });
     });
+  }
+  function composeOrder(n, name, pid) {
+    var have = threads.filter(function (x) { return x.side === 's' && x.pid === pid && x.buyerName && name.toLowerCase().indexOf(String(x.buyerName).toLowerCase()) === 0; })[0];
+    if (have) { openThread(have.id); return; }
+    var F = frame(name, 'Buyer · order ' + n, [], '');
+    F.box.appendChild(el('div', '💬 Write to ' + name + ' about order ' + n + '. They get an email and can reply here.', 'mg-hint'));
+    F.ta.placeholder = 'e.g. Sorry, I haven\u2019t shipped it yet. It goes out tomorrow.';
+    setTimeout(function () { F.ta.focus(); }, 100);
+    F.form.addEventListener('submit', function (ev) { ev.preventDefault(); send(F, { order: n }); });
   }
   function send(F, extra) {
     var text = F.ta.value.trim(); if (!text) return;
