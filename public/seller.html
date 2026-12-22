@@ -23,6 +23,7 @@
 <script src="/phonemenu.js"></script>
 <script src="/tour.js" defer></script>
 <script src="/twofa.js" defer></script>
+<script src="/csv-tools.js" defer></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); }, el = JF.el;
@@ -1976,6 +1977,7 @@
     };
     danger.appendChild(mk('Close my shop', 'Removes your shop and all its pieces. You keep your account to buy, bid and vote. Ship any paid orders first. Records of past sales are kept.', 'CLOSE', 'Close my shop for good', 'shop-close'));
     danger.appendChild(mk('Delete my account', 'Removes everything: your shop and pieces, profile, password, saved address, wishlist, votes and trades. It cannot be undone. Records of past orders are kept, because sales and tax records have to be.', 'DELETE', 'Delete everything for good', 'delete-account'));
+    if (window.V2VCsv) window.V2VCsv(pane, { D: D, tok: tok, AS: AS, AK: AK });
     pane.appendChild(danger);
     f.addEventListener('submit', function (ev) { ev.preventDefault(); go.disabled = true; JF.api('/api/market', Object.assign({ do: 'profile', t: tok, as: AS, ak: AK, shipFrom: { name: fn.value, street1: fs1.value, street2: fs2.value, city: fc.value, state: fst.value, zip: fz.value, phone: fp.value, country: fco.value }, directPay: { zelle: dz.value, venmo: dv.value, cashapp: dc.value, paypal: dpp.value, crypto: dw.value.trim(), preferred: (document.getElementById('prefPaySel') || {}).value || '' }, about: about.value, labelFormat: lfmt.value, shipIntl: intl.value === 'yes' })).then(function (r) { go.disabled = false; m.textContent = r.error || 'Saved.'; if (!r.error) D.seller = r.seller; }); });
   }

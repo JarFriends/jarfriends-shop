@@ -925,6 +925,8 @@ module.exports = async (req, res) => {
       const paidRow = (o) => led.filter((x) => x.paid && x.pid === o.pid && String(x.email || '').toLowerCase() === String(o.email || '').toLowerCase() && (x.at || 0) >= (o.statusAt || o.at || 0) - 60000)[0];
       return res.json({ offers: all.slice(0, 100).map((o) => ({ paid: !!(o.paidOrder || paidRow(o)), paidN: o.paidOrder || ((paidRow(o) || {}).n || ''), note: o.note || '', n: o.n, pid: o.pid, item: o.item, q: o.q, offer: o.offer, list: o.list, buyer: o.buyer, pay: o.pay, status: o.status, at: o.at, until: o.until || 0, counter: o.counter || 0, paidOrder: o.paidOrder || '', email: (o.status === 'accepted' || o.status === 'countered') ? (o.email || '') : '', who: M.hashOf(o.email || '').slice(0, 10), events: offerEvents(o), t: o.status === 'pending' ? o.t : '' })) });
     }
+    // The shop's private customer list, for the CSV export (see customers-import below).
+    if (what === 'customers') return res.json({ customers: ((await store.read('customers/' + seller.slug + '.json')) || { list: [] }).list });
     if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST.' });
 
     if (what === 'apply') {
@@ -1050,6 +1052,23 @@ module.exports = async (req, res) => {
     if (what === 'label-buy') {
       const r = await require('./_ship').buyLabel(seller, String(b.n || ''), String(b.rate || ''), 'https://' + req.headers.host);
       return res.status(r.error ? 400 : 200).json(r);
+    }
+    // The shop's private customer list (imported from a CSV). Only this shop can read it; VeeFam never emails it.
+    if (what === 'customers-import' && req.method === 'POST') {
+      const cut = (v, n) => String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').trim().slice(0, n);
+      const key = 'customers/' + seller.slug + '.json', cur = (await store.read(key)) || { list: [] }, by = {};
+      cur.list.forEach((k) => { by[k.email] = k; });
+      let added = 0, updated = 0;
+      (Array.isArray(b.rows) ? b.rows : []).slice(0, 5000).forEach((r) => {
+        const email = cut(r && r.email, 120).toLowerCase();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return;
+        const k = { email: email };
+        ['name', 'phone', 'street1', 'street2', 'city', 'state', 'zip', 'country', 'notes'].forEach((f) => { k[f] = cut(r[f], f === 'notes' ? 500 : 120); });
+        if (by[email]) { updated++; Object.keys(k).forEach((f) => { if (k[f]) by[email][f] = k[f]; }); } else { added++; by[email] = k; }
+      });
+      const list = Object.keys(by).map((e) => by[e]).slice(0, 20000);
+      await store.write(key, { list: list, at: Date.now() });
+      return res.json({ ok: true, added: added, updated: updated, total: list.length });
     }
     if (what === 'listing') {
       const r = await M.saveListing(seller, b);
