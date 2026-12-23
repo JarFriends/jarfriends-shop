@@ -12,6 +12,7 @@
     '- Plain CSV, UTF-8, comma separated, first row is the header exactly as written below (lowercase).',
     '- Put any value that has a comma, quote or line break inside double quotes. Write a double quote inside a value as two double quotes ("").',
     '- One row per product or per customer. No totals, notes or blank rows in between.',
+    '- Give the CSV as plain text in one code block in the chat (not only as a file), so the seller can copy it and paste it into VeeFam.',
     '- Prices are numbers in US dollars with no $ sign, e.g. 49.99.',
     '',
     'PRODUCTS (file: products.csv)',
@@ -175,14 +176,17 @@
       if (!f) return;
       if (!/\.csv$/i.test(f.name || '') && !/csv|excel|text\/plain/.test(f.type || '')) { msg.textContent = 'That is not a CSV file. Save it as .csv first (in Excel or Google Sheets: File > Download / Save as > CSV).'; return; }
       var rd = new FileReader();
-      rd.onload = function () {
-        var rows = parse(rd.result), keys = rows.length ? Object.keys(rows[0]) : [];
+      rd.onload = function () { useText(rd.result, imgs); };
+      rd.readAsText(f);
+    };
+    var useText = function (text, imgs) {
+      {
+        var rows = parse(text), keys = rows.length ? Object.keys(rows[0]) : [];
         if (!rows.length) { msg.textContent = 'That file has no rows under the header.'; return; }
         if (keys.indexOf('title') >= 0) pDo(rows, imgs);
         else if (keys.indexOf('email') >= 0) cDo(rows);
         else msg.textContent = 'Could not tell if this is products or customers. The first row needs the template headers (title,… for products or name,email,… for customers).';
-      };
-      rd.readAsText(f);
+      }
     };
     var zone = mk('div', '📂 Or drag a CSV file here, with its photos if it has a photos column (products or customers, we can tell which)', 'small');
     zone.style.cssText = 'border:1px dashed #C9A45C;border-radius:10px;padding:16px 12px;text-align:center;color:#C9A45C';
@@ -204,6 +208,13 @@
     r2.appendChild(btn('⬆ Import customers CSV', 'ghost', function () { cIn.click(); })); r2.appendChild(cIn);
     c.appendChild(r2);
     c.appendChild(zone);
+    var pt = mk('textarea'); pt.rows = 4; pt.placeholder = '📋 Or paste the CSV text from your AI here (no file needed)'; pt.style.cssText = 'width:100%;font:13px/1.4 monospace';
+    var pr = row(); pr.appendChild(btn('Use pasted text', 'solid', function () {
+      var t = pt.value.replace(/^\s*```[a-z]*\s*\n?/i, '').replace(/\n?```\s*$/, '').trim();
+      if (!t) { msg.textContent = 'Paste the CSV text first.'; return; }
+      useText(t, []);
+    }));
+    c.appendChild(pt); c.appendChild(pr);
     c.appendChild(report);
 
     c.appendChild(mk('h3', '3. Export'));
