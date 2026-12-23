@@ -3,7 +3,7 @@
 // import customers into the shop's private customer list, and export products, orders and customers.
 // Everything a seller exports is their own shop's data. Imports never put anything live by themselves.
 (function () {
-  var PRODUCT_COLS = ['title', 'description', 'price', 'quantity', 'shipping', 'category', 'cost'];
+  var PRODUCT_COLS = ['title', 'description', 'price', 'quantity', 'shipping', 'category', 'cost', 'photos'];
   var CUSTOMER_COLS = ['name', 'email', 'phone', 'street1', 'street2', 'city', 'state', 'zip', 'country', 'notes'];
   var GUIDE = [
     'VeeFam CSV guide (give this to your AI before it makes the file)',
@@ -23,7 +23,8 @@
     '- shipping: the word free, or a flat amount like 5. Blank means free.',
     '- category: one of the shop\u2019s categories (shown in Seller Hub). Leave blank if unsure.',
     '- cost: what you paid for it (private, only for your profit numbers). Optional.',
-    'Every product comes in as a hidden draft. The seller adds photos and makes each one live in Seller Hub.',
+    '- photos (optional, last column): image file names for that product, separated by semicolons, first one is the main photo, up to 8, e.g. lion-front.jpg;lion-back.jpg. Use the exact file names (not links). The seller picks the CSV and those image files together when importing.',
+    'Every product comes in as a hidden draft. The seller checks it and makes each one live in Seller Hub.',
     '',
     'CUSTOMERS (file: customers.csv)',
     'Header: ' + CUSTOMER_COLS.join(','),
@@ -33,8 +34,8 @@
     '',
     'Example products.csv:',
     PRODUCT_COLS.join(','),
-    'VeeFriends Lava Lamp Lion #23 Holo,"Sealed, never opened. Holo version.",49.99,1,free,Cards,30',
-    'Gary Bee Figure,Mint in box,25,3,5,,',
+    'VeeFriends Lava Lamp Lion #23 Holo,"Sealed, never opened. Holo version.",49.99,1,free,Cards,30,lion-front.jpg;lion-back.jpg',
+    'Gary Bee Figure,Mint in box,25,3,5,,,',
     '',
     'Example customers.csv:',
     CUSTOMER_COLS.join(','),
@@ -66,7 +67,10 @@
   var mk = function (tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
   var btn = function (text, cls, fn) { var b = mk('button', text, cls || 'ghost'); b.type = 'button'; b.addEventListener('click', fn); return b; };
   var row = function () { var r = mk('div'); r.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;align-items:center'; return r; };
-  var picker = function (fn) { var i = mk('input'); i.type = 'file'; i.accept = '.csv,text/csv'; i.style.display = 'none'; i.addEventListener('change', function () { var f = i.files && i.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function () { fn(parse(rd.result)); i.value = ''; }; rd.readAsText(f); }); return i; };
+  var isCsv = function (f) { return /\.csv$/i.test(f.name || '') || /csv/.test(f.type || ''); };
+  var picker = function (fn, pics) { var i = mk('input'); i.type = 'file'; i.accept = pics ? '.csv,text/csv,image/*' : '.csv,text/csv'; i.multiple = !!pics; i.style.display = 'none'; i.addEventListener('change', function () { var all = Array.prototype.slice.call(i.files || []), f = all.filter(isCsv)[0] || (!pics && all[0]); if (!f) return; var imgs = all.filter(function (x) { return /^image\//.test(x.type); }); var rd = new FileReader(); rd.onload = function () { fn(parse(rd.result), imgs); i.value = ''; }; rd.readAsText(f); }); return i; };
+  // The same size as the Seller Hub photo upload: longest side 1200px, JPEG.
+  var shrink = function (file) { return new Promise(function (ok, bad) { var img = new Image(), url = URL.createObjectURL(file); img.onload = function () { var k = Math.min(1, 1200 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.85)); }; img.onerror = function () { bad(new Error('not a picture')); }; img.src = url; }); };
 
   window.V2VCsv = function (pane, o) {
     var D = o.D, call = function (body) { return JF.api('/api/market', Object.assign({ t: o.tok, as: o.AS, ak: o.AK }, body)); };
@@ -80,29 +84,74 @@
     var r1 = row();
     r1.appendChild(btn('⬇ Guide for your AI (.txt)', 'solid', function () { var cats = (D.sections || []).length ? '\n\nThis shop\u2019s categories: ' + D.sections.join(', ') : ''; save('veefam-csv-guide.txt', GUIDE + cats + '\n', 'text/plain;charset=utf-8'); }));
     r1.appendChild(btn('📋 Copy guide', 'ghost', function () { var cats = (D.sections || []).length ? '\n\nThis shop\u2019s categories: ' + D.sections.join(', ') : ''; (navigator.clipboard ? navigator.clipboard.writeText(GUIDE + cats) : Promise.reject()).then(function () { msg.textContent = '✓ Guide copied. Paste it into your AI.'; }, function () { msg.textContent = 'Could not copy. Use the download button instead.'; }); }));
-    r1.appendChild(btn('⬇ Products template', 'ghost', function () { save('products-template.csv', toCsv(PRODUCT_COLS, [{ title: 'VeeFriends Lava Lamp Lion #23 Holo', description: 'Sealed, never opened.', price: '49.99', quantity: '1', shipping: 'free', category: '', cost: '' }])); }));
+    r1.appendChild(btn('⬇ Products template', 'ghost', function () { save('products-template.csv', toCsv(PRODUCT_COLS, [{ title: 'VeeFriends Lava Lamp Lion #23 Holo', description: 'Sealed, never opened.', price: '49.99', quantity: '1', shipping: 'free', category: '', cost: '', photos: 'lion-front.jpg;lion-back.jpg' }])); }));
     r1.appendChild(btn('⬇ Customers template', 'ghost', function () { save('customers-template.csv', toCsv(CUSTOMER_COLS, [{ name: 'Jane Doe', email: 'jane@example.com', phone: '', street1: '12 Main St', street2: '', city: 'Chicago', state: 'IL', zip: '60601', country: 'US', notes: '' }])); }));
     c.appendChild(r1);
 
     c.appendChild(mk('h3', '2. Import'));
     var r2 = row();
-    var pDo = function (rows) {
+    var report = mk('div', '', 'small'); report.style.cssText = 'display:none;flex-direction:column;gap:6px;border:1px solid #2E4A3B;border-radius:10px;padding:10px 12px;max-height:320px;overflow:auto';
+    var pDo = function (rows, imgs) {
       rows = rows.filter(function (r) { return r.title || r.name; });
       if (!rows.length) { msg.textContent = 'No products found. Check the header row matches the template.'; return; }
       if (rows.length > 300) { msg.textContent = 'That file has ' + rows.length + ' products. Import up to 300 at a time.'; return; }
-      if (!confirm('Import ' + rows.length + ' product' + (rows.length === 1 ? '' : 's') + ' as hidden drafts? Nothing goes live until you add photos and make it live.')) return;
+      imgs = imgs || []; report.style.display = 'none'; report.textContent = '';
+      var hasCol = rows.some(function (r) { return 'photos' in r; });
+      // Photo names per row, matched to the picked image files by file name (not case-sensitive).
+      var files = {}, dupFile = {}, used = {}, listed = {};
+      imgs.forEach(function (f) { var k = String(f.name).toLowerCase(); if (files[k]) dupFile[k] = 1; else files[k] = f; });
+      rows.forEach(function (r, n) {
+        var names = String(r.photos || '').split(';').map(function (x) { return x.trim(); }).filter(Boolean), seen = {};
+        r._pics = []; r._miss = []; r._dup = []; r._over = 0;
+        names.forEach(function (nm) { var k = nm.toLowerCase(); if (seen[k]) { r._dup.push(nm); return; } seen[k] = 1; if (listed[k] != null && listed[k] !== n) r._dup.push(nm + ' (also row ' + (listed[k] + 2) + ')'); listed[k] = n; if (!files[k]) { r._miss.push(nm); return; } if (dupFile[k]) r._dup.push(nm + ' (picked twice)'); if (r._pics.length >= 8) { r._over++; return; } used[k] = 1; r._pics.push(files[k]); });
+      });
+      var start = function () { report.style.display = 'none'; run(rows); };
+      if (!hasCol && !imgs.length) { if (confirm('Import ' + rows.length + ' product' + (rows.length === 1 ? '' : 's') + ' as hidden drafts? Nothing goes live until you add photos and make it live.')) start(); return; }
+      var nMiss = 0, nDup = 0, nPics = 0;
+      report.appendChild(mk('b', 'Check the photos before importing'));
+      rows.forEach(function (r, n) {
+        nMiss += r._miss.length; nDup += r._dup.length; nPics += r._pics.length;
+        var t = 'Row ' + (n + 2) + ' · ' + (r.title || r.name) + ': ' + (r._pics.length ? '✓ ' + r._pics.map(function (f) { return f.name; }).join(', ') : 'no photos');
+        if (r._miss.length) t += ' · ⚠ missing: ' + r._miss.join(', ');
+        if (r._dup.length) t += ' · ⚠ duplicate: ' + r._dup.join(', ');
+        if (r._over) t += ' · ⚠ ' + r._over + ' over the 8-photo limit (skipped)';
+        var line = mk('div', t); if (r._miss.length || r._dup.length || r._over) line.style.color = '#E8A87C'; report.appendChild(line);
+      });
+      var extra = imgs.filter(function (f) { return !used[String(f.name).toLowerCase()]; }).map(function (f) { return f.name; });
+      if (extra.length) { var ex = mk('div', 'ℹ Picked but not in the CSV (not used): ' + extra.join(', ')); ex.style.color = '#E8A87C'; report.appendChild(ex); }
+      if (hasCol && !imgs.length) report.appendChild(mk('div', 'ℹ No image files were picked. Pick the CSV and the photos together to attach them.'));
+      var go = btn('Import ' + rows.length + ' draft' + (rows.length === 1 ? '' : 's') + ' with ' + nPics + ' photo' + (nPics === 1 ? '' : 's') + (nMiss + nDup ? ' anyway' : ''), 'solid', start);
+      go.style.alignSelf = 'flex-start';
+      var no = btn('Cancel', 'ghost', function () { report.style.display = 'none'; msg.textContent = ''; });
+      var br = row(); br.appendChild(go); br.appendChild(no); report.appendChild(br);
+      report.style.display = 'flex'; msg.textContent = nMiss + nDup ? '⚠ ' + nMiss + ' missing and ' + nDup + ' duplicate photo name' + (nMiss + nDup === 1 ? '' : 's') + '. Check the list, then import or cancel.' : '✓ All listed photos matched. Check the list, then import.';
+      report.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    // One photo after another for a new draft, through the normal photo upload (main photo, then extras).
+    var addPics = function (id, pics, bad, rn) {
+      var k = 0;
+      var one = function () {
+        if (k >= pics.length) return Promise.resolve();
+        var f = pics[k], first = k === 0; k++;
+        return shrink(f).then(function (data) { return call({ do: first ? 'photo' : 'photo-more', id: id, data: data }); })
+          .then(function (x) { if (x && x.error) bad.push('row ' + rn + ' photo ' + f.name + ' (' + x.error + ')'); }, function () { bad.push('row ' + rn + ' photo ' + f.name); })
+          .then(one);
+      };
+      return one();
+    };
+    var run = function (rows) {
       var ok = 0, bad = [], i = 0;
       var next = function () {
-        if (i >= rows.length) { msg.textContent = '✓ ' + ok + ' draft' + (ok === 1 ? '' : 's') + ' added to your pieces (hidden).' + (bad.length ? ' Skipped ' + bad.length + ': ' + bad.slice(0, 5).join('; ') + (bad.length > 5 ? '…' : '') : '') + ' Add photos, then make them live.'; return; }
+        if (i >= rows.length) { msg.textContent = '✓ ' + ok + ' draft' + (ok === 1 ? '' : 's') + ' added to your pieces (hidden).' + (bad.length ? ' Skipped ' + bad.length + ': ' + bad.slice(0, 5).join('; ') + (bad.length > 5 ? '…' : '') : '') + ' Check them in your pieces, then make them live.'; return; }
         var r = rows[i++], s0 = String(r.shipping || '').trim().toLowerCase(), free = !s0 || s0 === 'free' || s0 === '0';
         msg.textContent = 'Importing ' + i + ' of ' + rows.length + '…';
         call({ do: 'listing', id: '', name: r.title || r.name, desc: r.description || '', price: String(r.price || '').replace(/[^0-9.]/g, ''), stock: String(r.quantity || '1').replace(/[^0-9]/g, '') || '1', shipping: free ? 'free' : s0.replace(/[^0-9.]/g, ''), shipMode: free ? 'free' : 'flat', section: r.category || '', cost: String(r.cost || '').replace(/[^0-9.]/g, ''), hidden: true, mode: 'buynow' })
-          .then(function (x) { if (x && x.error) bad.push('row ' + (i + 1) + ' (' + x.error + ')'); else ok++; }, function () { bad.push('row ' + (i + 1)); })
+          .then(function (x) { if (x && x.error) { bad.push('row ' + (i + 1) + ' (' + x.error + ')'); return; } ok++; var id = x && x.listing && x.listing.id; if (id && r._pics && r._pics.length) { msg.textContent = 'Importing ' + i + ' of ' + rows.length + ': adding ' + r._pics.length + ' photo' + (r._pics.length === 1 ? '' : 's') + '…'; return addPics(id, r._pics, bad, i + 1); } }, function () { bad.push('row ' + (i + 1)); })
           .then(next);
       };
       next();
     };
-    var pIn = picker(pDo);
+    var pIn = picker(pDo, true);
     var cDo = function (rows) {
       rows = rows.filter(function (r) { return r.email; });
       if (!rows.length) { msg.textContent = 'No customers with an email found. Check the header row matches the template.'; return; }
@@ -112,20 +161,20 @@
     var cIn = picker(cDo);
     // Drag a CSV in: onto this card, the drop box, or anywhere on the page while Settings is open.
     // Products or customers is told from the header row (title = products, email without title = customers).
-    var takeFile = function (f) {
+    var takeFile = function (f, imgs) {
       if (!f) return;
       if (!/\.csv$/i.test(f.name || '') && !/csv|excel|text\/plain/.test(f.type || '')) { msg.textContent = 'That is not a CSV file. Save it as .csv first (in Excel or Google Sheets: File > Download / Save as > CSV).'; return; }
       var rd = new FileReader();
       rd.onload = function () {
         var rows = parse(rd.result), keys = rows.length ? Object.keys(rows[0]) : [];
         if (!rows.length) { msg.textContent = 'That file has no rows under the header.'; return; }
-        if (keys.indexOf('title') >= 0) pDo(rows);
+        if (keys.indexOf('title') >= 0) pDo(rows, imgs);
         else if (keys.indexOf('email') >= 0) cDo(rows);
         else msg.textContent = 'Could not tell if this is products or customers. The first row needs the template headers (title,… for products or name,email,… for customers).';
       };
       rd.readAsText(f);
     };
-    var zone = mk('div', '📂 Or drag a CSV file here (products or customers, we can tell which)', 'small');
+    var zone = mk('div', '📂 Or drag a CSV file here, with its photos if it has a photos column (products or customers, we can tell which)', 'small');
     zone.style.cssText = 'border:1px dashed #C9A45C;border-radius:10px;padding:16px 12px;text-align:center;color:#C9A45C';
     var over = function (on) { zone.style.background = on ? 'rgba(201,164,92,.14)' : ''; };
     var isFiles = function (e) { var t = e.dataTransfer && e.dataTransfer.types; return t && Array.prototype.indexOf.call(t, 'Files') >= 0; };
@@ -135,16 +184,17 @@
       if (!document.body.contains(c) || !isFiles(e)) return;
       if (e.target && e.target.closest && e.target.closest('[data-own-drop]')) return;
       e.preventDefault(); over(false);
-      var f = e.dataTransfer.files && e.dataTransfer.files[0]; takeFile(f);
+      var all = Array.prototype.slice.call(e.dataTransfer.files || []), f = all.filter(isCsv)[0] || all[0]; takeFile(f, all.filter(function (x) { return /^image\//.test(x.type); }));
       c.scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
     if (window.__csvDrop) { document.removeEventListener('dragover', window.__csvDrop[0]); document.removeEventListener('dragleave', window.__csvDrop[1]); document.removeEventListener('drop', window.__csvDrop[2]); }
     window.__csvDrop = [onOver, onLeave, onDrop];
     document.addEventListener('dragover', onOver); document.addEventListener('dragleave', onLeave); document.addEventListener('drop', onDrop);
-    r2.appendChild(btn('⬆ Import products CSV', 'solid', function () { pIn.click(); })); r2.appendChild(pIn);
+    r2.appendChild(btn('⬆ Import products CSV (+ photos)', 'solid', function () { pIn.click(); })); r2.appendChild(pIn);
     r2.appendChild(btn('⬆ Import customers CSV', 'ghost', function () { cIn.click(); })); r2.appendChild(cIn);
     c.appendChild(r2);
     c.appendChild(zone);
+    c.appendChild(report);
 
     c.appendChild(mk('h3', '3. Export'));
     var r3 = row(), day = new Date().toISOString().slice(0, 10);
