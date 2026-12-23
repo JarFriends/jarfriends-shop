@@ -41,7 +41,7 @@ async function walletCents() {
   const BASE = 3000, SINCE = 1793133000000;
   // Each paid sale is added once, on top of what the wallet already shows (settings/wallet-floor-2.json keeps the
   // amount and which orders are in it), so later fee corrections can never freeze or lower it.
-  const rows = (await M.ledger(null)).filter((r) => r.paid && (r.at || 0) >= SINCE);
+  const rows = (await M.ledger(null)).filter((r) => r.paid && !r.manual && (r.at || 0) >= SINCE);
   const fl = (await store.read('settings/wallet-floor-2.json').catch(() => null)) || { v: BASE, at: 0 };
   let counted = fl.counted, v = fl.v || BASE;
   if (!Array.isArray(counted)) counted = rows.filter((r) => (r.at || 0) <= (fl.at || 0)).map((r) => r.n);
@@ -360,7 +360,7 @@ module.exports = async (req, res) => {
         const all = M.totals(rows, outs);
         const st = await M.statsAll(sellers);
         await Promise.all(list.map(async (x) => { x.stats = st[x.slug]; x.reviewList = (await M.reviews(x.slug)).map((r) => ({ n: r.n, stars: r.stars, text: r.text || '', name: r.name, product: r.product || '', at: r.at })); }));
-        all.wallet = Math.round(rows.filter((r) => r.paid).reduce((t, r) => t + (r.items || 0), 0) * M.giveawayPct() / 100);
+        all.wallet = Math.round(rows.filter((r) => r.paid && !r.manual).reduce((t, r) => t + (r.items || 0), 0) * M.giveawayPct() / 100);
         return res.json({ fee: M.feePct(), giveaway: M.giveawayPct(), sellers: list, sales: rows, totals: all });
       }
       // Flag an order as a problem (or clear it). A flagged order counts as an issue against the seller's checkmark.
@@ -1048,6 +1048,42 @@ module.exports = async (req, res) => {
       return res.json({ ok: true, seller: M.safe(seller) });
     }
     // Shipping labels (see _ship.js): price one, then buy it. Paid from money V2V holds for the seller, the rest by card.
+    // ＋ New order: a sale the seller made off the site (in person, by text, at a show). It is recorded as a paid
+    // order with the buyer's address, so a label can be bought the usual way. No VeeFam fee and no giveaway cut:
+    // the money never went through VeeFam. With no listing picked, a piece is made from the name typed (it shows
+    // as sold, like any other). The buyer sees it in their purchases if the email matches their account.
+    if (what === 'order-new' && req.method === 'POST') {
+      const cut = (v, n) => String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').trim().slice(0, n);
+      const q = Math.max(1, Math.min(99, Math.floor(Number(b.q) || 1)));
+      const price = Math.round(Number(String(b.price || '0').replace(/[^0-9.]/g, '')) * 100) || 0, shipC = Math.round(Number(String(b.shipping || '0').replace(/[^0-9.]/g, '')) * 100) || 0;
+      if (price > 10000000 || shipC > 100000) return res.status(400).json({ error: 'Check the price.' });
+      const a = { name: cut(b.buyer, 80), street1: cut(b.street1, 100), street2: cut(b.street2, 100), city: cut(b.city, 60), state: cut(b.state, 40).toUpperCase(), zip: cut(b.zip, 20), country: (cut(b.country, 2) || 'US').toUpperCase() };
+      if (!a.name) return res.status(400).json({ error: 'Type the buyer\u2019s name.' });
+      if (!a.street1 || !a.city || !a.zip) return res.status(400).json({ error: 'Type the full ship-to address (street, city, ZIP).' });
+      const email = cut(b.email, 120).toLowerCase();
+      if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'That email does not look right. Leave it empty if you don\u2019t have it.' });
+      let pid = String(b.pid || ''), name = '';
+      if (pid) {
+        const p = (await M.listings()).filter((x) => x.id === pid && x.seller === seller.slug)[0];
+        if (!p || p.removed) return res.status(400).json({ error: 'That piece was not found in your shop.' });
+        const sold = (await store.soldBy())[pid] || 0;
+        if ((p.stock || 0) - sold < q) return res.status(400).json({ error: 'Only ' + Math.max(0, (p.stock || 0) - sold) + ' of that piece left.' });
+        name = p.name;
+      } else {
+        name = cut(b.name, 120);
+        if (!name) return res.status(400).json({ error: 'Pick one of your pieces, or type what you sold.' });
+        const r = await M.saveListing(seller, { name: name, desc: cut(b.desc, 1200), price: (Math.max(100, Math.round(price / q)) / 100).toFixed(2), stock: String(q), shipping: 'free', shipMode: 'free', mode: 'buynow', hidden: false });
+        if (r.error) return res.status(400).json({ error: r.error });
+        pid = r.listing.id;
+      }
+      const n = 'M' + Date.now().toString(36).toUpperCase() + require('crypto').randomBytes(1).toString('hex').toUpperCase();
+      const usd2 = (c) => '$' + (c / 100).toFixed(2), how = cut(b.pay, 40) || 'off-site';
+      const ship = [a.name, a.street1, a.street2, a.city, a.state, a.zip, a.country].filter(Boolean).join(', ');
+      await store.write('fees/' + n + '.json', { pct: 0, base: 'items', manual: true, at: Date.now() });
+      await store.write('meta/' + n + '.json', { addr: [a.name, '', a.street1, a.street2, a.city, a.state, a.zip, a.country], paidAt: Date.now(), directPay: { seller: seller.slug, how: how, manual: true }, manual: true });
+      await store.addSale(pid, n, q, { n: n, pid: pid, q: q, at: Date.now(), product: name, buyer: a.name, email: email, ship: ship, pay: how + ' (off-site sale)', items: usd2(price), shipping: usd2(shipC), total: usd2(price + shipC), seller: seller.slug, status: 'Paid', manual: true });
+      return res.json({ ok: true, n: n, pid: pid });
+    }
     if (what === 'label-quote') return res.json(await require('./_ship').quoteLabel(seller, String(b.n || ''), { preset: b.preset, oz: b.oz, l: b.l, w: b.w, h: b.h }));
     if (what === 'label-buy') {
       const r = await require('./_ship').buyLabel(seller, String(b.n || ''), String(b.rate || ''), 'https://' + req.headers.host);

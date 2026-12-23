@@ -393,7 +393,7 @@ async function ledger(slug) {
     const tot = dollars(d.total), itm = tot > 0 ? Math.min(dollars(d.items), Math.max(0, tot - dollars(d.shipping))) : dollars(d.items);
     const gross = itm + dollars(d.shipping);
     const fee = Math.round((onShip ? gross : itm) * rate / 100);
-    return { n: s.n, pid: s.pid, seller: mine[s.pid].seller, product: d.product || mine[s.pid].name, q: s.q, at: d.at || s.at, buyer: d.buyer || '', email: d.email || '', ship: d.ship || '', pay: d.pay || '',
+    return { n: s.n, pid: s.pid, seller: mine[s.pid].seller, product: d.product || mine[s.pid].name, q: s.q, at: d.at || s.at, buyer: d.buyer || '', email: d.email || '', ship: d.ship || '', pay: d.pay || '', manual: !!d.manual,
       gross: gross, items: itm, rate: rate, fee: fee, net: gross - fee, paid: paidOf(d, m), tracking: m.tracking || '', shippedAt: m.shippedAt || 0,
       // Paid by card straight to the seller's own Stripe (see _connect.js): Stripe pays the seller, nothing is owed.
       abroad: !!abroad[mine[s.pid].seller], direct: !!m.direct, directPay: !!m.directPay, returnReq: m.returnReq || null, issue: m.issue || null, bundleLead: m.bundleLead || '', bundleMates: m.bundleMates || [],

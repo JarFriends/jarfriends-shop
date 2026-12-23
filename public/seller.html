@@ -24,6 +24,7 @@
 <script src="/tour.js" defer></script>
 <script src="/twofa.js" defer></script>
 <script src="/csv-tools.js" defer></script>
+<script src="/order-new.js" defer></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); }, el = JF.el;
@@ -1574,6 +1575,10 @@
     return box;
   }
   function orders(pane) {
+    // ＋ New order: a sale made off the site, saved as a paid order so its label can be bought here (order-new.js).
+    var nob = el('button', '＋ New order / quick label', 'solid'); nob.type = 'button'; nob.style.alignSelf = 'flex-start';
+    nob.addEventListener('click', function () { if (window.V2VNewOrder) window.V2VNewOrder(pane, { D: D, tok: tok, AS: AS, AK: AK, done: function (n) { try { history.replaceState(null, '', '#order-' + n); } catch (e) {} setTimeout(load, 600); } }); });
+    pane.appendChild(nob);
     // ⏳ Card or crypto checkouts on my pieces that are not paid yet: check the blockchain, or (owner) mark paid.
     var pw = el('div'); pane.appendChild(pw);
     JF.api('/api/market', { do: 'pending-list', t: tok, as: AS || undefined }).then(function (r) {
