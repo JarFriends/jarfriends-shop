@@ -232,9 +232,10 @@
       fetch('/api/market?do=customers&t=' + encodeURIComponent(o.tok) + (o.AS ? '&as=' + encodeURIComponent(o.AS) + '&ak=' + encodeURIComponent(o.AK) : ''), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (x) {
         if (x.error) { msg.textContent = x.error; return; }
         var by = {};
-        (x.customers || []).forEach(function (k) { by[k.email] = Object.assign({ orders: 0, spent: 0 }, k); });
-        (D.orders || []).filter(function (r) { return r.paid && r.email; }).forEach(function (r) {
-          var e = String(r.email).toLowerCase(), k = by[e] || (by[e] = { name: r.buyer || '', email: e, orders: 0, spent: 0, notes: '' });
+        var keyOf = function (e, n) { return e ? String(e).toLowerCase() : 'name:' + String(n || '').toLowerCase().trim(); };
+        (x.customers || []).forEach(function (k) { by[keyOf(k.email, k.name)] = Object.assign({ orders: 0, spent: 0 }, k); });
+        (D.orders || []).filter(function (r) { return r.paid && (r.email || r.buyer); }).forEach(function (r) {
+          var e = keyOf(r.email, r.buyer), k = by[e] || (by[e] = { name: r.buyer || '', email: r.email ? String(r.email).toLowerCase() : '', orders: 0, spent: 0, notes: '' });
           if (!k.name) k.name = r.buyer || ''; if (!k.street1 && r.ship) k.ship_to = r.ship;
           k.orders++; k.spent += r.gross || 0; k.last = Math.max(k.last || 0, r.at || 0);
         });

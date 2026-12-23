@@ -1083,6 +1083,12 @@ module.exports = async (req, res) => {
       await store.write('fees/' + n + '.json', { pct: 0, base: 'items', manual: true, at: Date.now() });
       await store.write('meta/' + n + '.json', { addr: [a.name, '', a.street1, a.street2, a.city, a.state, a.zip, a.country], paidAt: Date.now(), directPay: { seller: seller.slug, how: how, manual: true }, manual: true });
       await store.addSale(pid, n, q, { n: n, pid: pid, q: q, at: Date.now(), product: name, buyer: a.name, email: email, ship: ship, pay: how + ' (off-site sale)', items: usd2(price), shipping: usd2(shipC), total: usd2(price + shipC), seller: seller.slug, status: 'Paid', manual: true });
+      try {
+        const ck = 'customers/' + seller.slug + '.json', cl = (await store.read(ck)) || { list: [] }, key = email || ('name:' + a.name.toLowerCase());
+        const k = cl.list.filter((x) => (x.email || ('name:' + String(x.name || '').toLowerCase())) === key)[0] || (cl.list.push({ email: email, name: a.name }), cl.list[cl.list.length - 1]);
+        Object.assign(k, { name: a.name, street1: a.street1, street2: a.street2, city: a.city, state: a.state, zip: a.zip, country: a.country }, email ? { email: email } : {});
+        await store.write(ck, { list: cl.list.slice(-20000), at: Date.now() });
+      } catch (e) { /* the order is saved either way */ }
       return res.json({ ok: true, n: n, pid: pid });
     }
     if (what === 'label-quote') return res.json(await require('./_ship').quoteLabel(seller, String(b.n || ''), { preset: b.preset, oz: b.oz, l: b.l, w: b.w, h: b.h }));
@@ -1094,7 +1100,7 @@ module.exports = async (req, res) => {
     if (what === 'customers-import' && req.method === 'POST') {
       const cut = (v, n) => String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').trim().slice(0, n);
       const key = 'customers/' + seller.slug + '.json', cur = (await store.read(key)) || { list: [] }, by = {};
-      cur.list.forEach((k) => { by[k.email] = k; });
+      cur.list.forEach((k) => { by[k.email || ('name:' + String(k.name || '').toLowerCase())] = k; });
       let added = 0, updated = 0;
       (Array.isArray(b.rows) ? b.rows : []).slice(0, 5000).forEach((r) => {
         const email = cut(r && r.email, 120).toLowerCase();
