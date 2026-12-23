@@ -1063,6 +1063,29 @@ module.exports = async (req, res) => {
       if (!a.street1 || !a.city || !a.zip) return res.status(400).json({ error: 'Type the full ship-to address (street, city, ZIP).' });
       const email = cut(b.email, 120).toLowerCase();
       if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'That email does not look right. Leave it empty if you don\u2019t have it.' });
+      const contact = { email: email, name: a.name, phone: cut(b.phone, 40), street1: a.street1, street2: a.street2, city: a.city, state: a.state, zip: a.zip, country: a.country };
+      // Not paid yet: the piece is put up reserved for this buyer at this price, and they get a link to check out on
+      // VeeFam (card or the shop's other ways). It is a normal sale when they pay, so the usual fee applies.
+      if (b.paid === false || b.paid === 'no') {
+        if (!email) return res.status(400).json({ error: 'Add the buyer\u2019s email so we can send them the checkout link.' });
+        if (price < 100) return res.status(400).json({ error: 'Type the price they will pay (at least $1).' });
+        let src = null;
+        if (b.pid) { src = (await M.listings()).filter((x) => x.id === String(b.pid) && x.seller === seller.slug)[0]; if (!src || src.removed) return res.status(400).json({ error: 'That piece was not found in your shop.' }); const left0 = (src.stock || 0) - ((await store.soldBy())[src.id] || 0); if (left0 < q) return res.status(400).json({ error: 'Only ' + Math.max(0, left0) + ' of that piece left.' }); }
+        const nm = src ? src.name : cut(b.name, 120);
+        if (!nm) return res.status(400).json({ error: 'Pick one of your pieces, or type what you sold.' });
+        const r = await M.saveListing(seller, { name: nm, desc: src ? src.desc || '' : cut(b.desc, 1200), price: (Math.round(price / q) / 100).toFixed(2), stock: String(q), shipping: shipC ? (shipC / 100).toFixed(2) : 'free', shipMode: shipC ? 'flat' : 'free', section: src ? src.section || '' : '', mode: 'buynow', hidden: false, reserve: email });
+        if (r.error) return res.status(400).json({ error: r.error });
+        const nid = r.listing.id;
+        // The same piece out of the general stock, with its main photo copied onto the reserved one.
+        if (src) {
+          await M.setListing(seller, src.id, { stock: Math.max(0, (src.stock || 0) - q) });
+          if (src.photo) { try { const { get, put } = await import('@vercel/blob'); const g = await get('photos/' + src.id + '.jpg', { access: 'private' }); if (g && g.stream) { const buf = Buffer.from(await new Response(g.stream).arrayBuffer()); await put('photos/' + nid + '.jpg', buf, { access: 'private', addRandomSuffix: false, allowOverwrite: true, contentType: 'image/jpeg' }); await M.setListing(seller, nid, { photo: Date.now() }); } } catch (e) { /* no photo copy: the piece still works */ } }
+        }
+        await require('./_contacts').add(seller.slug, contact);
+        const link = 'https://' + req.headers.host + '/order.html?product=' + encodeURIComponent(nid);
+        await mail(email, seller.name + ' set aside ' + nm + ' for you', ['Hi ' + a.name.split(' ')[0] + ',', '', seller.name + ' set aside ' + (q > 1 ? q + ' x ' : '') + nm + ' for you at ' + '$' + (price / 100).toFixed(2) + (shipC ? ' plus $' + (shipC / 100).toFixed(2) + ' shipping' : ' with free shipping') + '.', '', 'Check out here (sign in with this email):', link, '', 'Only you can buy it.'], 'reserve-' + nid).catch(() => null);
+        return res.json({ ok: true, unpaid: true, pid: nid, link: link });
+      }
       let pid = String(b.pid || ''), name = '';
       if (pid) {
         const p = (await M.listings()).filter((x) => x.id === pid && x.seller === seller.slug)[0];
@@ -1089,6 +1112,7 @@ module.exports = async (req, res) => {
         Object.assign(k, { name: a.name, street1: a.street1, street2: a.street2, city: a.city, state: a.state, zip: a.zip, country: a.country }, email ? { email: email } : {});
         await store.write(ck, { list: cl.list.slice(-20000), at: Date.now() });
       } catch (e) { /* the order is saved either way */ }
+      await require('./_contacts').add(seller.slug, contact);
       return res.json({ ok: true, n: n, pid: pid });
     }
     if (what === 'label-quote') return res.json(await require('./_ship').quoteLabel(seller, String(b.n || ''), { preset: b.preset, oz: b.oz, l: b.l, w: b.w, h: b.h }));

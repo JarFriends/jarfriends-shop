@@ -33,10 +33,27 @@
     var r1 = mk('div'); r1.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px';
     r1.appendChild(field('How many', q)); r1.appendChild(field('Price for all ($, 0 is ok)', price)); r1.appendChild(field('Shipping they paid ($)', shipC)); r1.appendChild(field('Paid by', pay));
     wrap.appendChild(r1);
+    var paid = mk('select'); paid.appendChild(new Option('✅ Paid already: save the order, then buy the label', 'yes')); paid.appendChild(new Option('⏳ Not paid yet: email them a checkout link', 'no'));
+    var paidNote = mk('div', 'They get an email with a link to buy it on VeeFam (only they can). It becomes a normal order when they pay, so the usual fee applies. Their email is needed.', 'small dim'); paidNote.style.display = 'none';
+    wrap.appendChild(field('Payment', paid)); wrap.appendChild(paidNote);
     wrap.appendChild(mk('h3', 'Ship to'));
+    // Past customers: the shop's saved list (CSV imports and earlier new orders) and everyone who bought on VeeFam.
+    var past = mk('select'); past.appendChild(new Option('👤 Pick a past customer, or fill in a new one below', '')); var PAST = [];
+    wrap.appendChild(past);
     var paste = mk('textarea'); paste.rows = 3; paste.placeholder = '📋 Paste the whole address here and we fill the boxes (name, street, city, state ZIP)';
     var A = { buyer: inp('text', 'Buyer name'), email: inp('email', 'Email (optional)'), street1: inp('text', 'Street'), street2: inp('text', 'Apt, suite (optional)'), city: inp('text', 'City'), state: inp('text', 'State'), zip: inp('text', 'ZIP'), country: inp('text', 'US') };
     A.country.value = 'US'; A.country.maxLength = 2;
+    var fill = function (c) { A.buyer.value = c.name || ''; A.email.value = c.email || ''; A.street1.value = c.street1 || ''; A.street2.value = c.street2 || ''; A.city.value = c.city || ''; A.state.value = c.state || ''; A.zip.value = c.zip || ''; A.country.value = c.country || 'US'; };
+    past.addEventListener('change', function () { var c = PAST[Number(past.value)]; if (c) fill(c); });
+    var seen = {}, addPast = function (c) { var k = (c.email || '') + '|' + String(c.name || '').toLowerCase() + '|' + String(c.street1 || '').toLowerCase(); if (!c.name || seen[k]) return; seen[k] = 1; PAST.push(c); };
+    var fillPast = function (saved) {
+      (saved || []).forEach(addPast);
+      (o.D.orders || []).slice().sort(function (x, y) { return (y.at || 0) - (x.at || 0); }).forEach(function (r) { if (!r.paid || !r.ship) return; var s0 = split(r.ship); if (!s0) return; addPast({ name: r.buyer || s0.name, email: r.email || '', street1: s0.street1, street2: s0.street2, city: s0.city, state: s0.state, zip: s0.zip, country: s0.country }); });
+      PAST.sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
+      PAST.forEach(function (c, i) { past.appendChild(new Option(c.name + (c.city ? ' · ' + c.city + (c.state ? ', ' + c.state : '') : '') + (c.email ? ' · ' + c.email : ''), String(i))); });
+      past.style.display = PAST.length ? '' : 'none';
+    };
+    fetch('/api/market?do=customers&t=' + encodeURIComponent(o.tok) + (o.AS ? '&as=' + encodeURIComponent(o.AS) + '&ak=' + encodeURIComponent(o.AK) : ''), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (x) { fillPast(x.customers); }, function () { fillPast([]); });
     paste.addEventListener('input', function () { var s = split(paste.value); if (!s) return; if (s.name) A.buyer.value = s.name; A.street1.value = s.street1; A.street2.value = s.street2; A.city.value = s.city; if (s.state) A.state.value = s.state; if (s.zip) A.zip.value = s.zip; A.country.value = s.country; });
     wrap.appendChild(paste);
     var r2 = mk('div'); r2.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px';
@@ -44,16 +61,23 @@
     wrap.appendChild(r2);
     var msg = mk('div', '', 'small'); msg.setAttribute('role', 'status');
     var go = mk('button', 'Save as a paid order', 'solid'); go.type = 'button';
+    paid.addEventListener('change', function () { var no = paid.value === 'no'; paidNote.style.display = no ? '' : 'none'; go.textContent = no ? 'Reserve it and email the checkout link' : 'Save as a paid order'; A.email.placeholder = no ? 'Email (needed for the link)' : 'Email (optional)'; });
     var cancel = mk('button', 'Cancel', 'ghost'); cancel.type = 'button'; cancel.addEventListener('click', function () { wrap.remove(); });
     var br = mk('div'); br.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap'; br.appendChild(go); br.appendChild(cancel);
     wrap.appendChild(br); wrap.appendChild(msg);
     go.addEventListener('click', function () {
       go.disabled = true; msg.textContent = 'Saving…';
-      var body = { do: 'order-new', t: o.tok, as: o.AS, ak: o.AK, pid: pick.value, name: name.value, q: q.value, price: price.value, shipping: shipC.value, pay: pay.value };
+      var body = { do: 'order-new', t: o.tok, as: o.AS, ak: o.AK, pid: pick.value, name: name.value, q: q.value, price: price.value, shipping: shipC.value, pay: pay.value, paid: paid.value === 'yes' };
       Object.keys(A).forEach(function (k) { body[k] = A[k].value; });
       JF.api('/api/market', body).then(function (x) {
         go.disabled = false;
         if (!x || x.error) { msg.textContent = (x && x.error) || 'Could not save. Try again.'; return; }
+        if (x.unpaid) {
+          msg.textContent = '✓ Reserved for ' + A.buyer.value + ' and emailed them the checkout link. When they pay, it shows in your orders ready to ship. Link: ';
+          var lk = mk('a', x.link); lk.href = x.link; lk.target = '_blank'; lk.style.wordBreak = 'break-all'; msg.appendChild(lk);
+          var cp = mk('button', 'Copy link', 'ghost'); cp.type = 'button'; cp.style.marginLeft = '8px'; cp.addEventListener('click', function () { if (navigator.clipboard) navigator.clipboard.writeText(x.link).then(function () { cp.textContent = '✓ Copied'; }); }); msg.appendChild(cp);
+          go.disabled = true; return;
+        }
         msg.textContent = '✓ Saved as order ' + x.n + '. Opening it so you can buy the label…';
         o.done(x.n);
       }, function () { go.disabled = false; msg.textContent = 'Could not save. Try again.'; });
