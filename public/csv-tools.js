@@ -86,7 +86,7 @@
 
     c.appendChild(mk('h3', '2. Import'));
     var r2 = row();
-    var pIn = picker(function (rows) {
+    var pDo = function (rows) {
       rows = rows.filter(function (r) { return r.title || r.name; });
       if (!rows.length) { msg.textContent = 'No products found. Check the header row matches the template.'; return; }
       if (rows.length > 300) { msg.textContent = 'That file has ' + rows.length + ' products. Import up to 300 at a time.'; return; }
@@ -101,16 +101,50 @@
           .then(next);
       };
       next();
-    });
-    var cIn = picker(function (rows) {
+    };
+    var pIn = picker(pDo);
+    var cDo = function (rows) {
       rows = rows.filter(function (r) { return r.email; });
       if (!rows.length) { msg.textContent = 'No customers with an email found. Check the header row matches the template.'; return; }
       msg.textContent = 'Importing ' + rows.length + ' customers…';
       call({ do: 'customers-import', rows: rows.slice(0, 5000) }).then(function (x) { msg.textContent = x.error || '✓ ' + x.added + ' added, ' + x.updated + ' updated. Your list now has ' + x.total + ' customer' + (x.total === 1 ? '' : 's') + '.'; });
-    });
+    };
+    var cIn = picker(cDo);
+    // Drag a CSV in: onto this card, the drop box, or anywhere on the page while Settings is open.
+    // Products or customers is told from the header row (title = products, email without title = customers).
+    var takeFile = function (f) {
+      if (!f) return;
+      if (!/\.csv$/i.test(f.name || '') && !/csv|excel|text\/plain/.test(f.type || '')) { msg.textContent = 'That is not a CSV file. Save it as .csv first (in Excel or Google Sheets: File > Download / Save as > CSV).'; return; }
+      var rd = new FileReader();
+      rd.onload = function () {
+        var rows = parse(rd.result), keys = rows.length ? Object.keys(rows[0]) : [];
+        if (!rows.length) { msg.textContent = 'That file has no rows under the header.'; return; }
+        if (keys.indexOf('title') >= 0) pDo(rows);
+        else if (keys.indexOf('email') >= 0) cDo(rows);
+        else msg.textContent = 'Could not tell if this is products or customers. The first row needs the template headers (title,… for products or name,email,… for customers).';
+      };
+      rd.readAsText(f);
+    };
+    var zone = mk('div', '📂 Or drag a CSV file here (products or customers, we can tell which)', 'small');
+    zone.style.cssText = 'border:1px dashed #C9A45C;border-radius:10px;padding:16px 12px;text-align:center;color:#C9A45C';
+    var over = function (on) { zone.style.background = on ? 'rgba(201,164,92,.14)' : ''; };
+    var isFiles = function (e) { var t = e.dataTransfer && e.dataTransfer.types; return t && Array.prototype.indexOf.call(t, 'Files') >= 0; };
+    var onOver = function (e) { if (!document.body.contains(c) || !isFiles(e)) return; e.preventDefault(); over(true); };
+    var onLeave = function (e) { if (!e.relatedTarget) over(false); };
+    var onDrop = function (e) {
+      if (!document.body.contains(c) || !isFiles(e)) return;
+      if (e.target && e.target.closest && e.target.closest('[data-own-drop]')) return;
+      e.preventDefault(); over(false);
+      var f = e.dataTransfer.files && e.dataTransfer.files[0]; takeFile(f);
+      c.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    if (window.__csvDrop) { document.removeEventListener('dragover', window.__csvDrop[0]); document.removeEventListener('dragleave', window.__csvDrop[1]); document.removeEventListener('drop', window.__csvDrop[2]); }
+    window.__csvDrop = [onOver, onLeave, onDrop];
+    document.addEventListener('dragover', onOver); document.addEventListener('dragleave', onLeave); document.addEventListener('drop', onDrop);
     r2.appendChild(btn('⬆ Import products CSV', 'solid', function () { pIn.click(); })); r2.appendChild(pIn);
     r2.appendChild(btn('⬆ Import customers CSV', 'ghost', function () { cIn.click(); })); r2.appendChild(cIn);
     c.appendChild(r2);
+    c.appendChild(zone);
 
     c.appendChild(mk('h3', '3. Export'));
     var r3 = row(), day = new Date().toISOString().slice(0, 10);
