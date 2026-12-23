@@ -271,6 +271,8 @@ async function saveListing(seller, f) {
     const ends = Date.parse(f.party.ends);
     if (!(ends > Date.now() + 10 * 60000 && ends < Date.now() + 31 * 86400000)) return { error: 'Party pricing: pick an end time from 10 minutes to 30 days from now.' };
     const tiers = (Array.isArray(f.party.tiers) ? f.party.tiers : []).map((t) => [Math.floor(Number(t && t.n)), Math.round(Number(t && t.off))]).filter((t) => t[0] > 0 && t[1] > 0);  // a level with either box left empty is ignored
+    // Levels that need more sold than the seller has (e.g. the sample 6 and 10 with only 2 in stock) are just skipped.
+    const fit = tiers.filter((t) => t[0] <= stock); if (fit.length && fit.length < tiers.length) tiers.splice(0, tiers.length, ...fit);
     if (!tiers.length) return { error: 'Party pricing: add at least one level (how many sold, and % off).' };
     for (let i = 0; i < tiers.length; i++) {
       if (!(tiers[i][0] >= 1 && tiers[i][0] <= stock)) return { error: 'Party pricing level ' + (i + 1) + ': ' + tiers[i][0] + ' sold is more than you have (' + stock + '). Use ' + stock + ' or fewer, or clear that level.' };
