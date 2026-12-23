@@ -197,10 +197,11 @@ module.exports = async (req, res) => {
     if (req.method === 'GET' && what === 'sold') {
       const names = {};
       (await edits.apply(PRODUCTS, { all: true })).forEach((p) => { names[p.id] = p; });
+      const gone = {}; (await M.listings()).forEach((p) => { if (p.deleted) gone[p.id] = 1; });
       const recent = (await store.sales()).sort((a, b) => b.at - a.at).slice(0, 600);
       const rows = (await Promise.all(recent.map(async (s) => {
         const d = (await store.read(s.path)) || {};
-        if (/^(Test|Deal) Piece/.test(d.product || '')) return null;
+        if (/^(Test|Deal) Piece/.test(d.product || '') || gone[s.pid]) return null;
         // Only pieces that are paid for: an order still waiting for its by-hand payment is not sold yet.
         if (/payment due/i.test(d.status || '')) { const m = (await store.read('meta/' + s.n + '.json')) || {}; if (!(m.paidAt || m.shippedAt || m.labelPdf)) return null; }
         const p = names[s.pid] || {};
@@ -1109,6 +1110,22 @@ module.exports = async (req, res) => {
     if (what === 'listing') {
       const r = await M.saveListing(seller, b);
       return res.status(r.error ? 400 : 200).json(r);
+    }
+    // Delete a piece for good: gone from the shop, the market, the sold list and the seller's own listings, photos
+    // and description erased. A piece that has sales keeps only its name and shop on file, so past orders, labels,
+    // taxes and the buyer's purchase history still make sense. One with no sales is deleted outright.
+    if (what === 'delete-piece' && req.method === 'POST') {
+      const id = String(b.id || '');
+      if (!M.isSellerPid(id)) return res.status(400).json({ error: 'That listing was not found.' });
+      const was = await store.read('market/' + seller.slug + '/' + id + '.json');
+      if (!was || was.seller !== seller.slug) return res.status(404).json({ error: 'That listing was not found.' });
+      const { list: ls, del } = await import('@vercel/blob');
+      const pics = ((await ls({ prefix: 'photos/' + id, limit: 100 })).blobs || []).filter((x) => x.pathname === 'photos/' + id + '.jpg' || x.pathname.indexOf('photos/' + id + '-') === 0);
+      if (pics.length) await del(pics.map((x) => x.url));
+      const sold = ((await store.soldBy())[id] || 0) > 0;
+      if (!sold) { await M.removeListing(seller, id); return res.json({ ok: true, deleted: true }); }
+      await M.setListing(seller, id, { hidden: true, removed: true, deleted: true, deletedAt: Date.now(), desc: '', photo: 0, more: [], auction: null });
+      return res.json({ ok: true, deleted: true, kept: 'name' });
     }
     if (what === 'remove') {
       const id = String(b.id || '');

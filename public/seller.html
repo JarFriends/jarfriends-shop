@@ -1222,6 +1222,7 @@
     var list = el('section', null, 'card'); list.style.gap = '0';
     list.appendChild(el('h2', 'Your pieces (' + D.listings.length + ')'));
     D.listings.forEach(function (p) {
+      if (p.deleted) return;
       var r = el('div', null, 'jf-row');
       r.appendChild(JF.picture({ id: p.id, name: p.name, photo: p.photoUrl }));
       var mid = el('div'); mid.style.cssText = 'flex:1;min-width:0;display:flex;flex-direction:column;gap:4px';
@@ -1237,7 +1238,12 @@
         if (!confirm('Remove "' + p.name + '" from your shop?')) return;
         JF.api('/api/market', { do: 'remove', t: tok, as: AS, ak: AK, id: p.id }).then(function (x) { if (x.error) alert(x.error); load(); });
       });
-      acts.appendChild(ed); acts.appendChild(rm);
+      var dx = el('button', '🗑 Delete', 'ghost'); dx.type = 'button'; dx.style.color = '#E07A6B';
+      dx.addEventListener('click', function () {
+        if (!confirm('Delete "' + p.name + '" for good? Its photos and description are erased and it disappears from your shop, the market and your listings. This cannot be undone. Past orders keep its name.')) return;
+        JF.api('/api/market', { do: 'delete-piece', t: tok, as: AS, ak: AK, id: p.id }).then(function (x) { if (x.error) alert(x.error); load(); });
+      });
+      acts.appendChild(ed); if (!p.removed) acts.appendChild(rm); acts.appendChild(dx);
       if (!p.hidden) { var v = el('a', 'View'); v.href = '/order.html?product=' + encodeURIComponent(p.id); v.style.alignSelf = 'center'; acts.appendChild(v); }
       mid.appendChild(acts);
       r.appendChild(mid);
