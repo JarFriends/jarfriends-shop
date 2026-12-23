@@ -90,7 +90,7 @@
 
     c.appendChild(mk('h3', '2. Import'));
     var r2 = row();
-    var report = mk('div', '', 'small'); report.style.cssText = 'display:none;flex-direction:column;gap:6px;border:1px solid #2E4A3B;border-radius:10px;padding:10px 12px;max-height:320px;overflow:auto';
+    var report = mk('div', '', 'small'); report.style.cssText = 'display:none;flex-direction:column;gap:6px;border:1px solid #2E4A3B;border-radius:10px;padding:10px 12px';
     var pDo = function (rows, imgs) {
       rows = rows.filter(function (r) { return r.title || r.name; });
       if (!rows.length) { msg.textContent = 'No products found. Check the header row matches the template.'; return; }
@@ -99,31 +99,41 @@
       var hasCol = rows.some(function (r) { return 'photos' in r; });
       // Photo names per row, matched to the picked image files by file name (not case-sensitive).
       var files = {}, dupFile = {}, used = {}, listed = {};
-      imgs.forEach(function (f) { var k = String(f.name).toLowerCase(); if (files[k]) dupFile[k] = 1; else files[k] = f; });
+      var base = function (n) { return String(n).toLowerCase().trim().replace(/\.(jpe?g|png|heic|heif|webp|gif)$/, ''); };
+      imgs.forEach(function (f) { var k = base(f.name); if (files[k]) dupFile[k] = 1; else files[k] = f; });
       rows.forEach(function (r, n) {
         var names = String(r.photos || '').split(';').map(function (x) { return x.trim(); }).filter(Boolean), seen = {};
         r._pics = []; r._miss = []; r._dup = []; r._over = 0;
-        names.forEach(function (nm) { var k = nm.toLowerCase(); if (seen[k]) { r._dup.push(nm); return; } seen[k] = 1; if (listed[k] != null && listed[k] !== n) r._dup.push(nm + ' (also row ' + (listed[k] + 2) + ')'); listed[k] = n; if (!files[k]) { r._miss.push(nm); return; } if (dupFile[k]) r._dup.push(nm + ' (picked twice)'); if (r._pics.length >= 8) { r._over++; return; } used[k] = 1; r._pics.push(files[k]); });
+        names.forEach(function (nm) { var k = base(nm); if (seen[k]) { r._dup.push(nm); return; } seen[k] = 1; if (listed[k] != null && listed[k] !== n) r._dup.push(nm + ' (also row ' + (listed[k] + 2) + ')'); listed[k] = n; if (!files[k]) { r._miss.push(nm); return; } if (dupFile[k]) r._dup.push(nm + ' (picked twice)'); if (r._pics.length >= 8) { r._over++; return; } used[k] = 1; r._pics.push(files[k]); });
       });
       var start = function () { report.style.display = 'none'; run(rows); };
       if (!hasCol && !imgs.length) { if (confirm('Import ' + rows.length + ' product' + (rows.length === 1 ? '' : 's') + ' as hidden drafts? Nothing goes live until you add photos and make it live.')) start(); return; }
       var nMiss = 0, nDup = 0, nPics = 0;
       report.appendChild(mk('b', 'Check the photos before importing'));
+      var lst = mk('div'); lst.style.cssText = 'display:flex;flex-direction:column;gap:6px;max-height:45vh;overflow:auto'; report.appendChild(lst);
       rows.forEach(function (r, n) {
         nMiss += r._miss.length; nDup += r._dup.length; nPics += r._pics.length;
         var t = 'Row ' + (n + 2) + ' · ' + (r.title || r.name) + ': ' + (r._pics.length ? '✓ ' + r._pics.map(function (f) { return f.name; }).join(', ') : 'no photos');
         if (r._miss.length) t += ' · ⚠ missing: ' + r._miss.join(', ');
         if (r._dup.length) t += ' · ⚠ duplicate: ' + r._dup.join(', ');
         if (r._over) t += ' · ⚠ ' + r._over + ' over the 8-photo limit (skipped)';
-        var line = mk('div', t); if (r._miss.length || r._dup.length || r._over) line.style.color = '#E8A87C'; report.appendChild(line);
+        var line = mk('div', t); if (r._miss.length || r._dup.length || r._over) line.style.color = '#E8A87C'; lst.appendChild(line);
       });
-      var extra = imgs.filter(function (f) { return !used[String(f.name).toLowerCase()]; }).map(function (f) { return f.name; });
-      if (extra.length) { var ex = mk('div', 'ℹ Picked but not in the CSV (not used): ' + extra.join(', ')); ex.style.color = '#E8A87C'; report.appendChild(ex); }
-      if (hasCol && !imgs.length) report.appendChild(mk('div', 'ℹ No image files were picked. Pick the CSV and the photos together to attach them.'));
+      var extra = imgs.filter(function (f) { return !used[base(f.name)]; }).map(function (f) { return f.name; });
+      if (extra.length) { var ex = mk('div', 'ℹ Picked but not in the CSV (not used): ' + extra.join(', ')); ex.style.color = '#E8A87C'; lst.appendChild(ex); }
+      if (hasCol && !imgs.length) report.appendChild(mk('div', 'ℹ Now press ＋ Add the photos and pick them (on a phone, from your Photos). They are matched to the rows by file name.'));
       var go = btn('Import ' + rows.length + ' draft' + (rows.length === 1 ? '' : 's') + ' with ' + nPics + ' photo' + (nPics === 1 ? '' : 's') + (nMiss + nDup ? ' anyway' : ''), 'solid', start);
       go.style.alignSelf = 'flex-start';
       var no = btn('Cancel', 'ghost', function () { report.style.display = 'none'; msg.textContent = ''; });
-      var br = row(); br.appendChild(go); br.appendChild(no); report.appendChild(br);
+      var br = row(); br.appendChild(go); br.appendChild(no);
+      if (hasCol) {
+        var more = mk('input'); more.type = 'file'; more.accept = 'image/*'; more.multiple = true; more.style.display = 'none';
+        more.addEventListener('change', function () { var add = Array.prototype.slice.call(more.files || []); if (add.length) pDo(rows, imgs.concat(add)); });
+        var ab = btn(imgs.length ? '＋ Add more photos' : '＋ Add the photos', imgs.length && !nMiss ? 'ghost' : 'solid', function () { more.click(); });
+        br.insertBefore(ab, go); br.appendChild(more);
+        if (nMiss) { go.className = 'ghost'; }
+      }
+      report.appendChild(br);
       report.style.display = 'flex'; msg.textContent = nMiss + nDup ? '⚠ ' + nMiss + ' missing and ' + nDup + ' duplicate photo name' + (nMiss + nDup === 1 ? '' : 's') + '. Check the list, then import or cancel.' : '✓ All listed photos matched. Check the list, then import.';
       report.scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
