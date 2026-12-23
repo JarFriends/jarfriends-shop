@@ -1149,7 +1149,7 @@
     rows.forEach(function (r) { r[0].addEventListener('input', preview); r[1].addEventListener('input', preview); }); price.addEventListener('input', preview); preview();
     pIn.appendChild(prev); partyBox.appendChild(pIn);
     var pShow = function () { pIn.hidden = !pOn.checked; }; pOn.addEventListener('change', pShow); pShow();
-    var partyVal = function () { return pOn.checked && mode.value !== 'auction' ? { on: true, ends: pEnds.value ? new Date(pEnds.value).toISOString() : '', tiers: rows.map(function (r) { return { n: r[0].value, off: r[1].value }; }) } : null; };
+    var partyVal = function () { return pOn.checked && mode.value !== 'auction' ? { on: true, ends: pEnds.value ? new Date(pEnds.value).toISOString() : '', tiers: rows.filter(function (r) { return r[0].value && r[1].value; }).map(function (r) { return { n: r[0].value, off: r[1].value }; }) } : null; };
     f.appendChild(partyBox);
     var showMode = function () { var a = mode.value === 'auction'; hoursL.hidden = !a; minL.hidden = a; stockL.hidden = a; partyBox.hidden = a; priceL.firstChild.textContent = a ? 'Starting bid (USD)' : 'Price (USD)'; };
     mode.addEventListener('change', showMode); showMode();

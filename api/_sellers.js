@@ -270,10 +270,10 @@ async function saveListing(seller, f) {
   if (!auction && f.party && f.party.on) {
     const ends = Date.parse(f.party.ends);
     if (!(ends > Date.now() + 10 * 60000 && ends < Date.now() + 31 * 86400000)) return { error: 'Party pricing: pick an end time from 10 minutes to 30 days from now.' };
-    const tiers = (Array.isArray(f.party.tiers) ? f.party.tiers : []).map((t) => [Math.floor(Number(t && t.n)), Math.round(Number(t && t.off))]).filter((t) => t[0] > 0 || t[1] > 0);
+    const tiers = (Array.isArray(f.party.tiers) ? f.party.tiers : []).map((t) => [Math.floor(Number(t && t.n)), Math.round(Number(t && t.off))]).filter((t) => t[0] > 0 && t[1] > 0);  // a level with either box left empty is ignored
     if (!tiers.length) return { error: 'Party pricing: add at least one level (how many sold, and % off).' };
     for (let i = 0; i < tiers.length; i++) {
-      if (!(tiers[i][0] >= 1 && tiers[i][0] <= stock)) return { error: 'Party pricing: each level needs a number sold from 1 to how many you have (' + stock + ').' };
+      if (!(tiers[i][0] >= 1 && tiers[i][0] <= stock)) return { error: 'Party pricing level ' + (i + 1) + ': ' + tiers[i][0] + ' sold is more than you have (' + stock + '). Use ' + stock + ' or fewer, or clear that level.' };
       if (!(tiers[i][1] >= 1 && tiers[i][1] <= 90)) return { error: 'Party pricing: each level needs 1% to 90% off.' };
       if (i && !(tiers[i][0] > tiers[i - 1][0] && tiers[i][1] > tiers[i - 1][1])) return { error: 'Party pricing: each level needs more sold and more off than the one before.' };
     }
