@@ -403,7 +403,7 @@ async function ledger(slug) {
     const tot = dollars(d.total), itm = tot > 0 ? Math.min(dollars(d.items), Math.max(0, tot - dollars(d.shipping))) : dollars(d.items);
     const gross = itm + dollars(d.shipping);
     const fee = Math.round((onShip ? gross : itm) * rate / 100);
-    const tx = m.tx || (/crypto|usdc|eth|btc|sol/i.test(d.pay || '') && paidOf(d, m) ? await txFor(s.n) : '');
+    const tx = m.tx || (/^https:\/\/[^\s"<>]+$/.test(d.proof || '') && /tx|scan|mempool/i.test(d.proof) ? d.proof : '') || (/crypto|usdc|eth|btc|sol/i.test(d.pay || '') && paidOf(d, m) ? await txFor(s.n) : '');
     return { tx: tx, n: s.n, pid: s.pid, seller: mine[s.pid].seller, product: d.product || mine[s.pid].name, q: s.q, at: d.at || s.at, buyer: d.buyer || '', email: d.email || '', ship: d.ship || '', pay: d.pay || '', manual: !!d.manual,
       gross: gross, items: itm, rate: rate, fee: fee, net: gross - fee, paid: paidOf(d, m), tracking: m.tracking || '', shippedAt: m.shippedAt || 0,
       // Paid by card straight to the seller's own Stripe (see _connect.js): Stripe pays the seller, nothing is owed.
