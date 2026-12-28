@@ -4,12 +4,12 @@ const fs = require('fs');
 const R = String.raw;
 const changes = [
   ['api/_offline.js', R`function notifyOwner(inv, link, note) {`, R`function notifyOwner(inv, link, note) {
-  const ping = require('./_discord')('**ORDER** ' + money(inv.T) + ' · ' + (inv.i || '-') + (inv.q ? ' x ' + inv.q : '') + '\n' + inv.b + ' · ' + note + ' · order ' + inv.n);
+  const ping = require('./_discord')('**ORDER** ' + money(inv.T) + ' · ' + (inv.i || '-') + (inv.q ? ' x ' + inv.q : '') + '\n' + inv.b + ' · ' + note + ' · order ' + inv.n, undefined, require('./_discord').pic(inv.pid));
   return Promise.all([notifyOwnerMail(inv, link, note), ping]).then((x) => x[0]);
 }
 function notifyOwnerMail(inv, link, note) {`],
   ['api/offer.js', R`  await saveOffer(o, tok, 'pending');`, R`  await saveOffer(o, tok, 'pending');
-  await require('./_discord')('**OFFER** ' + money(cents) + ' each · ' + qty + ' x ' + p.name + ' (listed ' + money(p.cents) + ')\n' + name + ' · would pay with ' + pay + ' · answer it: ' + host + '/admin.html');`]
+  await require('./_discord')('**OFFER** ' + money(cents) + ' each · ' + qty + ' x ' + p.name + ' (listed ' + money(p.cents) + ')\n' + name + ' · would pay with ' + pay + ' · answer it: ' + host + '/admin.html', undefined, require('./_discord').pic(p.id));`]
 ];
 const files = {};
 changes.forEach((c) => {

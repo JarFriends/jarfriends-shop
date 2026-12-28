@@ -74,7 +74,7 @@ module.exports = async (req, res) => {
       await store.write('meta/' + x.s.n + '.json', Object.assign({}, x.m, { addr: addr, addrAt: Date.now(), addrWas: x.d.ship || '' }));
       await store.write(x.s.path, Object.assign({}, x.d, { ship: line }));
       console.log('ADDRESS_CHANGED', x.s.n);
-      try { await require('./_discord')('**ADDRESS CHANGED** order ' + x.s.n + ' · ' + (x.d.product || '') + '\nNew: ' + line + '\nWas: ' + (x.d.ship || '-')); } catch (e) { /* the ping is extra */ }
+      try { await require('./_discord')('**ADDRESS CHANGED** order ' + x.s.n + ' · ' + (x.d.product || '') + '\nNew: ' + line + '\nWas: ' + (x.d.ship || '-'), undefined, require('./_discord').pic(x.s.pid)); } catch (e) { /* the ping is extra */ }
       return res.json({ ok: true, ship: line });
     }
     // A Blind Box shows what was inside once it is paid.

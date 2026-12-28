@@ -579,7 +579,7 @@ module.exports = async (req, res) => {
       await store.write(mk, m0);
       const pol = li.returns && li.returns !== 'no' ? 'Your listing accepts returns within ' + li.returns + ' days.' : 'Your listing says no returns, so it is up to you.';
       await mail(sh.email, 'Return request: ' + (d0.product || 'order ' + n), [(d0.buyer || 'A buyer') + ' asked to return order ' + n + ' (' + (d0.product || '') + ').', 'Reason: ' + why, pol, '', 'Accept or decline it in Seller Hub, Orders:', 'https://' + req.headers.host + '/seller.html'], 'return-' + n).catch(() => null);
-      await require('./_discord')('↩️ **RETURN REQUEST** order ' + n + ' · ' + (d0.product || '') + ' · seller ' + sh.name + '\nReason: ' + why).catch(() => null);
+      await require('./_discord')('↩️ **RETURN REQUEST** order ' + n + ' · ' + (d0.product || '') + ' · seller ' + sh.name + '\nReason: ' + why, undefined, require('./_discord').pic(s0.pid)).catch(() => null);
       return res.json({ ok: true });
     }
     if (what === 'msg-send' && req.method === 'POST' && !actAs) { const r = await require('./_msgs').send(me, b, 'https://' + req.headers.host); return res.status(r.error ? 400 : 200).json(r); }

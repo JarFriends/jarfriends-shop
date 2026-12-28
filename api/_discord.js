@@ -16,6 +16,10 @@ const send = module.exports = async (text, channel, embed) => {
   } catch (e) { console.error('DISCORD_FAIL', channel || 'orders', String(e && e.message || e)); return 'failed'; }
 };
 
+// The piece's photo under an order message (new order, offer, return, address change). Blind boxes show their
+// cover image, since the photo address only shows the real piece to the buyer.
+module.exports.pic = (pid) => (/^[A-Za-z0-9_-]{1,40}$/.test(String(pid || '')) ? { image: { url: 'https://veefam.io/api/photo?id=' + encodeURIComponent(pid) } } : undefined);
+
 // One card in the shipped channel: what shipped, the tracking number (linked when the carrier is known) and the photo.
 // x: { what, n, tracking, track, from, to, photo (a /api/photo path or full address), test, giveaway }
 module.exports.shipped = (x) => {
