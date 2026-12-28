@@ -44,6 +44,7 @@ module.exports = async (req, res) => {
   else if (now > inv.d) status = 'expired';
   const email = status === 'confirmed' ? await sendPaidEmail(inv, coin, found) : null;
   // A shop order paid in crypto goes on the sheet now, with its proof and the link that prints the shipping label.
+  if (status === 'confirmed' && inv.n && found && found.explorer) { const ST1 = require('./_store'), mk1 = 'meta/' + inv.n + '.json', m1 = (await ST1.read(mk1).catch(() => null)) || {}; if (m1.tx !== found.explorer) { m1.tx = found.explorer; await ST1.write(mk1, m1).catch(() => null); } }
   if (status === 'confirmed' && inv.pid) await offline.record(inv, 'Paid in full', { paid: true, proof: found.explorer, label: offline.labelLink('https://' + req.headers.host, String(req.query.inv), inv) });
   // A seller paying VeeFam its fees on their direct sales (see market.js fee-pay): recorded once, when confirmed.
   if (status === 'confirmed' && inv.fee) {

@@ -888,6 +888,7 @@ module.exports = async (req, res) => {
       if (!pe) return res.status(404).json({ error: 'That checkout was not found.' });
       const inv = require('./_lib').verify(pe.t); if (!inv) return res.status(400).json({ error: 'That checkout could not be read.' });
       const proof = /^https:\/\/[^\s"<>]+$/.test(String(b.proof || '')) ? String(b.proof) : '';
+      if (proof) { const mk = 'meta/' + n + '.json', m0 = (await store.read(mk).catch(() => null)) || {}; m0.tx = proof; await store.write(mk, m0).catch(() => null); }
       const off = require('./_offline'), out = await off.record(inv, 'Paid in full (marked paid by you)', { paid: true, proof: proof, label: off.labelLink('https://' + req.headers.host, pe.t, inv) });
       return out === 'ok' || out === 'duplicate' ? res.json({ ok: true }) : res.status(503).json({ error: 'Could not save that just now. Try again.' });
     }

@@ -361,6 +361,8 @@ const dollars = (v) => Math.round(Number(String(v == null ? '' : v).replace(/[^0
 // Is this sale paid? Same rule as the back office: not "payment due", or marked paid since.
 function paidOf(d, m) { return !/payment due/i.test(d.status || '') || !!(m.paidAt || m.shippedAt || m.labelPdf); }
 // Every sale of a seller's pieces with the fee and what the seller gets. slug null = every seller.
+// A blockchain transaction page from its hash: EVM (Base or Ethereum) on Blockscan, which finds it on either; Bitcoin on mempool.space; Solana on Solscan.
+const txUrl = (h) => { h = String(h || ''); if (/^https:\/\//.test(h)) return h; if (/^0x[0-9a-f]{64}$/i.test(h)) return 'https://blockscan.com/tx/' + h; if (/^[0-9a-f]{64}$/i.test(h)) return 'https://mempool.space/tx/' + h; if (/^[1-9A-HJ-NP-Za-km-z]{80,90}$/.test(h)) return 'https://solscan.io/tx/' + h; return ''; };
 async function ledger(slug) {
   const mine = {};
   const allL = await listings(), known = {};
@@ -380,6 +382,12 @@ async function ledger(slug) {
   }
   const sales = sales0.filter((s) => mine[s.pid]);
   const abroad = {}; (await all()).forEach((x) => { if (x.based === 'intl') abroad[x.slug] = 1; });
+  // Orders paid in crypto before the link was saved with them: the transaction is found in txused/ (hash -> order).
+  let txOf = null;
+  const txFor = async (n) => {
+    if (!txOf) { txOf = {}; try { const { list } = await import('@vercel/blob'); let cur; do { const r = await list({ prefix: 'txused/', limit: 1000, cursor: cur }); await Promise.all((r.blobs || []).map(async (b) => { const u = await store.read(b.pathname).catch(() => null); if (u && u.n) txOf[u.n] = b.pathname.slice(7, -5); })); cur = r.hasMore ? r.cursor : null; } while (cur); } catch (e) { /* no link then */ } }
+    return txOf[n] ? txUrl(txOf[n]) : '';
+  };
   const rows = await Promise.all(sales.map(async (s) => {
     const got = await Promise.all([store.read(s.path), store.read('meta/' + s.n + '.json'), store.read('fees/' + s.n + '.json')]);
     const d = got[0] || {}, m = got[1] || {};
@@ -395,7 +403,8 @@ async function ledger(slug) {
     const tot = dollars(d.total), itm = tot > 0 ? Math.min(dollars(d.items), Math.max(0, tot - dollars(d.shipping))) : dollars(d.items);
     const gross = itm + dollars(d.shipping);
     const fee = Math.round((onShip ? gross : itm) * rate / 100);
-    return { n: s.n, pid: s.pid, seller: mine[s.pid].seller, product: d.product || mine[s.pid].name, q: s.q, at: d.at || s.at, buyer: d.buyer || '', email: d.email || '', ship: d.ship || '', pay: d.pay || '', manual: !!d.manual,
+    const tx = m.tx || (/crypto|usdc|eth|btc|sol/i.test(d.pay || '') && paidOf(d, m) ? await txFor(s.n) : '');
+    return { tx: tx, n: s.n, pid: s.pid, seller: mine[s.pid].seller, product: d.product || mine[s.pid].name, q: s.q, at: d.at || s.at, buyer: d.buyer || '', email: d.email || '', ship: d.ship || '', pay: d.pay || '', manual: !!d.manual,
       gross: gross, items: itm, rate: rate, fee: fee, net: gross - fee, paid: paidOf(d, m), tracking: m.tracking || '', shippedAt: m.shippedAt || 0,
       // Paid by card straight to the seller's own Stripe (see _connect.js): Stripe pays the seller, nothing is owed.
       abroad: !!abroad[mine[s.pid].seller], direct: !!m.direct, directPay: !!m.directPay, returnReq: m.returnReq || null, issue: m.issue || null, bundleLead: m.bundleLead || '', bundleMates: m.bundleMates || [],
