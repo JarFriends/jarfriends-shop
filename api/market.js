@@ -281,7 +281,7 @@ module.exports = async (req, res) => {
     // The owner's own wording for the site's pages (see _wording.js); nav.js swaps the words on every page.
     if (what === 'wording' && req.method === 'GET') { res.setHeader('cache-control', 'public, max-age=0, s-maxage=20'); return res.json({ rules: (await require('./_wording').get()).rules }); }
     // ---------- The owner ----------
-    if (what === 'ai-guide' || what === 'tax-get' || what === 'tax-save' || what === 'discord-test' || what === 'subs-import' || what === 'pages' || what === 'page-save' || what === 'page-delete' || what === 'page-off' || what === 'wording-save' || what === 'site-photo' || what === 'broadcast' || what === 'broadcast-count' || what === 'broadcasts' || what === 'admin' || what === 'status' || what === 'payout' || what === 'issue' || what === 'review-remove' || what === 'verify' || what === 'charge' || what === 'stripe-transfer' || what === 'backup' || what === 'fee-paid' || what === 'import' || what === 'emails' || what === 'email-save' || what === 'email-ai' || what === 'email-test' || what === 'giveaway-round' || what === 'bank' || what === 'ebay-ok') {
+    if (what === 'ai-guide' || what === 'tax-get' || what === 'tax-save' || what === 'discord-test' || what === 'subs-import' || what === 'pages' || what === 'page-save' || what === 'page-delete' || what === 'page-off' || what === 'wording-save' || what === 'site-photo' || what === 'broadcast' || what === 'broadcast-count' || what === 'broadcasts' || what === 'admin' || what === 'status' || what === 'payout' || what === 'issue' || what === 'review-remove' || what === 'verify' || what === 'charge' || what === 'stripe-transfer' || what === 'backup' || what === 'fee-paid' || what === 'import' || what === 'emails' || what === 'email-save' || what === 'email-ai' || what === 'email-test' || what === 'giveaway-round' || what === 'raffle' || what === 'bank' || what === 'ebay-ok') {
       if (!gate.isAdmin(req.method === 'POST' ? b.ak : q.ak)) return res.status(401).json({ error: 'Sign in to the back office again.' });
       // The AI collector guide: the owner's notes the listing AI reads (what a Sapphire looks like, and so on).
       if (what === 'ai-guide') { if (req.method === 'POST') { await store.write('settings/ai-guide.json', { text: String(b.text || '').slice(0, 6000), at: Date.now() }); return res.json({ ok: true }); } return res.json((await store.read('settings/ai-guide.json')) || { text: '' }); }
@@ -343,6 +343,8 @@ module.exports = async (req, res) => {
       }
       if (what === 'tax-save' && req.method === 'POST') { const r = await require('./_tax').save(b.rates); return res.status(r.error ? 400 : 200).json(r); }
       if (what === 'giveaway-round') { const r = await require('./_giveaway').setRound(String(b.action || '')); return res.status(r.error ? 400 : 200).json(r); }
+      // The year-end community-wallet raffle (see _raffle.js). GET lists the entries; POST draws the one winner.
+      if (what === 'raffle') { const R = require('./_raffle'); const r = req.method === 'POST' ? await R.draw(!!b.again) : await R.entries(); return res.status(r.error ? 400 : 200).json(r); }
       // The Emails tab: every automatic email, which are off, and the owner's own words in them (see _emails.js).
       if (what === 'emails' || what === 'email-save' || what === 'email-ai' || what === 'email-test') {
         const E = require('./_emails');

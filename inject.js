@@ -22,6 +22,7 @@ fs.readdirSync(dir).filter((f) => /\.html$/.test(f)).forEach((f) => {
   if (f === 'order.html' && s.indexOf('kind: \'checkout\'') < 0) s = before(s, f, '<script>(function () { var id = new URLSearchParams(location.search).get(\'product\'); if (id) { try { fetch(\'/api/click\', { method: \'POST\', keepalive: true, body: JSON.stringify({ id: id, kind: \'checkout\' }) }).catch(function () {}); } catch (e) {} } })();</script>');
   if ((f === 'order.html' || f === 'placed.html') && s.indexOf('/party-note.js') < 0) s = before(s, f, '<script src="/party-note.js" defer></script>');
   if (f === 'admin.html' && s.indexOf('/admin-insights.js') < 0) s = before(s, f, '<script src="/admin-insights.js" defer></script>');
+  if (f === 'admin.html' && s.indexOf('/admin-raffle.js') < 0) s = before(s, f, '<script src="/admin-raffle.js" defer></script>');
   if (f === 'admin.html' && s.indexOf('/admin-edit.js') < 0) s = before(s, f, '<script src="/admin-edit.js" defer></script>');
   if (f === 'admin.html' && s.indexOf('/admin-promos.js') < 0) s = before(s, f, '<script src="/admin-promos.js" defer></script>');
   if (s.indexOf('/_vercel/insights/script.js') < 0 && s.indexOf('</body>') >= 0) s = before(s, f, '<script defer src="/_vercel/insights/script.js"></script>');
