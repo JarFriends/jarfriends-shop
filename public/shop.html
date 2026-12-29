@@ -99,6 +99,8 @@
     $('askShop').href = '/messages.html?to=' + encodeURIComponent(s.slug); $('askShop').hidden = false;
     $('av').textContent = s.name.replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase() || '?';
     $('about').textContent = s.about || '';
+    if (s.pic) { var avI = document.createElement('img'); avI.src = s.pic; avI.alt = s.name; avI.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:50%;display:block'; $('av').textContent = ''; $('av').style.overflow = 'hidden'; $('av').style.padding = '0'; $('av').appendChild(avI); }
+    if (s.banner) { var bnr = document.createElement('div'); bnr.textContent = s.banner; bnr.setAttribute('role', 'note'); bnr.style.cssText = 'align-self:center;color:#F26B5B;font-weight:800;font-size:16px;letter-spacing:.02em;padding:6px 12px;border:1px dashed #F26B5B;border-radius:10px'; document.querySelector('.jf-tabs').appendChild(bnr); }
     $('since').textContent = 'On V2V since ' + new Date(s.since).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
     items = r.products.sort(function (a, b) { return ((b.left > 0) - (a.left > 0)) || (b.added || 0) - (a.added || 0); });
     draw();

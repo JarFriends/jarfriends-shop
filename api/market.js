@@ -989,6 +989,19 @@ module.exports = async (req, res) => {
       await M.saveReview(seller.slug, r);
       return res.json({ ok: true });
     }
+    // The shop's picture (shown on its shop page): a JPEG the browser already shrank to 600px, or remove it.
+    if (what === 'shop-pic' && req.method === 'POST') {
+      const key = 'photos/' + M.picId(seller.slug) + '.jpg';
+      const { put, del } = await import('@vercel/blob');
+      if (b.remove) { await del(key).catch(() => null); seller.pic = 0; await M.save(seller); return res.json({ ok: true, pic: '' }); }
+      const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(b.data || ''));
+      if (!m) return res.status(400).json({ error: 'Pick a picture (JPG or PNG).' });
+      const buf = Buffer.from(m[1], 'base64');
+      if (buf.length > 1500000) return res.status(400).json({ error: 'That picture is too big. Try a smaller one.' });
+      await put(key, buf, { access: 'private', addRandomSuffix: false, allowOverwrite: true, contentType: 'image/jpeg' });
+      seller.pic = Date.now(); await M.save(seller);
+      return res.json({ ok: true, pic: '/api/photo?id=' + M.picId(seller.slug) + '&v=' + seller.pic });
+    }
     if (what === 'profile') {
       const tidy = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
       // Sellers based outside the US do not set where they get paid: buyers pay VeeFam and the owner pays them out.
@@ -998,6 +1011,7 @@ module.exports = async (req, res) => {
         delete b.directPay; delete b.payHow;
       }
       if (b.about != null) seller.about = tidy(b.about, 400);
+      if (b.banner != null) seller.banner = tidy(b.banner, 120);
       if (b.labelFormat === 'half' || b.labelFormat === '4x6') seller.labelFormat = b.labelFormat;
       if (b.shipIntl != null) seller.shipIntl = !!b.shipIntl;
       // A new bank account for payouts (routing and account number), kept encrypted.

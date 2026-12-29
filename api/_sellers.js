@@ -182,9 +182,11 @@ function bankFrom(f) {
 }
 const bankOf = (s) => unseal(s && s.bank);
 // A seller record without the sealed bank details, for pages.
-const safe = (s) => { if (!s) return s; const o = Object.assign({}, s); delete o.bank; return o; };
+const safe = (s) => { if (!s) return s; const o = Object.assign({}, s); delete o.bank; o.picUrl = s.pic ? '/api/photo?id=' + picId(s.slug) + '&v=' + s.pic : ''; return o; };
 // What anyone may see of a seller.
-const pub = (s) => ({ slug: s.slug, name: s.name, about: s.about || '', since: s.at });
+// A shop's own picture is stored as photos/<picId>.jpg (photo ids are short, so it's a hash of the shop's slug).
+const picId = (slug) => 'av' + require('crypto').createHash('sha1').update(String(slug)).digest('hex').slice(0, 16);
+const pub = (s) => ({ slug: s.slug, name: s.name, about: s.about || '', since: s.at, pic: s.pic ? '/api/photo?id=' + picId(s.slug) + '&v=' + s.pic : '', banner: s.banner || '' });
 
 // ---- Listings ----
 let lMemo = null;
@@ -607,4 +609,4 @@ async function directFor(pid, way) {
   const to = s && s.based !== 'intl' && s.directPay && String(s.directPay[way] || '').trim();
   return to ? { slug: s.slug, name: s.name, way: way, to: to } : null;
 }
-module.exports = { isProtected, promoFor, promoUsed, directFor, removeShop, bankFrom, bankOf, safe, routingOk, profit, setCost, giveawayPct, sellerOf, offerTo, notifySale, reviews, saveReview, removeReview, stats, statsAll, statsFrom, shortName, completed, VERIFY_AFTER, posts, addPost, removePost, feePct, autoApprove, all, bySlug, byEmail, save, apply, pub, listings, products, isSellerPid, saveListing, setListing, removeListing, ledger, payouts, addPayout, totals, hashOf, SECTIONS, sectionOf, forget };
+module.exports = { picId, isProtected, promoFor, promoUsed, directFor, removeShop, bankFrom, bankOf, safe, routingOk, profit, setCost, giveawayPct, sellerOf, offerTo, notifySale, reviews, saveReview, removeReview, stats, statsAll, statsFrom, shortName, completed, VERIFY_AFTER, posts, addPost, removePost, feePct, autoApprove, all, bySlug, byEmail, save, apply, pub, listings, products, isSellerPid, saveListing, setListing, removeListing, ledger, payouts, addPayout, totals, hashOf, SECTIONS, sectionOf, forget };
