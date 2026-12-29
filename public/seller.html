@@ -24,6 +24,7 @@
 <script src="/tour.js" defer></script>
 <script src="/twofa.js" defer></script>
 <script src="/csv-tools.js" defer></script>
+<script src="/raffle.js" defer></script>
 <script src="/shop-look.js" defer></script>
 <script src="/order-new.js" defer></script>
 <script>
@@ -1286,6 +1287,7 @@
     c.appendChild(f); c.appendChild(m);
   }
   function posts(pane) {
+    if (D.isOwnerShop && window.V2VRaffle) setTimeout(function () { V2VRaffle(pane, { tok: tok, AS: AS, AK: AK }); }, 0);
     promoCard(pane);
     var c = el('section', null, 'card'); c.style.gap = '14px';
     c.appendChild(el('h2', 'Post to your community'));

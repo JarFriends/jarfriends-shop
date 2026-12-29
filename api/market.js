@@ -281,7 +281,7 @@ module.exports = async (req, res) => {
     // The owner's own wording for the site's pages (see _wording.js); nav.js swaps the words on every page.
     if (what === 'wording' && req.method === 'GET') { res.setHeader('cache-control', 'public, max-age=0, s-maxage=20'); return res.json({ rules: (await require('./_wording').get()).rules }); }
     // ---------- The owner ----------
-    if (what === 'ai-guide' || what === 'tax-get' || what === 'tax-save' || what === 'discord-test' || what === 'subs-import' || what === 'pages' || what === 'page-save' || what === 'page-delete' || what === 'page-off' || what === 'wording-save' || what === 'site-photo' || what === 'broadcast' || what === 'broadcast-count' || what === 'broadcasts' || what === 'admin' || what === 'status' || what === 'payout' || what === 'issue' || what === 'review-remove' || what === 'verify' || what === 'charge' || what === 'stripe-transfer' || what === 'backup' || what === 'fee-paid' || what === 'import' || what === 'emails' || what === 'email-save' || what === 'email-ai' || what === 'email-test' || what === 'giveaway-round' || what === 'raffle' || what === 'bank' || what === 'ebay-ok') {
+    if (what === 'ai-guide' || what === 'tax-get' || what === 'tax-save' || what === 'discord-test' || what === 'subs-import' || what === 'pages' || what === 'page-save' || what === 'page-delete' || what === 'page-off' || what === 'wording-save' || what === 'site-photo' || what === 'broadcast' || what === 'broadcast-count' || what === 'broadcasts' || what === 'admin' || what === 'status' || what === 'payout' || what === 'issue' || what === 'review-remove' || what === 'verify' || what === 'charge' || what === 'stripe-transfer' || what === 'backup' || what === 'fee-paid' || what === 'import' || what === 'emails' || what === 'email-save' || what === 'email-ai' || what === 'email-test' || what === 'giveaway-round' || what === 'bank' || what === 'ebay-ok') {
       if (!gate.isAdmin(req.method === 'POST' ? b.ak : q.ak)) return res.status(401).json({ error: 'Sign in to the back office again.' });
       // The AI collector guide: the owner's notes the listing AI reads (what a Sapphire looks like, and so on).
       if (what === 'ai-guide') { if (req.method === 'POST') { await store.write('settings/ai-guide.json', { text: String(b.text || '').slice(0, 6000), at: Date.now() }); return res.json({ ok: true }); } return res.json((await store.read('settings/ai-guide.json')) || { text: '' }); }
@@ -343,8 +343,6 @@ module.exports = async (req, res) => {
       }
       if (what === 'tax-save' && req.method === 'POST') { const r = await require('./_tax').save(b.rates); return res.status(r.error ? 400 : 200).json(r); }
       if (what === 'giveaway-round') { const r = await require('./_giveaway').setRound(String(b.action || '')); return res.status(r.error ? 400 : 200).json(r); }
-      // The year-end community-wallet raffle (see _raffle.js). GET lists the entries; POST draws the one winner.
-      if (what === 'raffle') { const R = require('./_raffle'); const r = req.method === 'POST' ? await R.draw(!!b.again) : await R.entries(); return res.status(r.error ? 400 : 200).json(r); }
       // The Emails tab: every automatic email, which are off, and the owner's own words in them (see _emails.js).
       if (what === 'emails' || what === 'email-save' || what === 'email-ai' || what === 'email-test') {
         const E = require('./_emails');
@@ -792,7 +790,7 @@ module.exports = async (req, res) => {
         views.days[day] = Object.keys(v).reduce((t, k2) => t + (Number(v[k2]) || 0), 0);
         if (i < 30) Object.keys(v).forEach((k2) => { views.byPid[k2] = (views.byPid[k2] || 0) + (Number(v[k2]) || 0); });
       }));
-      return res.json({ email: me, seller: M.safe(seller), fee: M.feePct(), sections: M.SECTIONS, listings: listings, orders: orders, profit: prof, views: views, payouts: outs, totals: M.totals(rows, outs), posts: feed, stripe: st, stats: myStats, reviews: myReviews, presets: require('./_ship').PRESETS, labelsOn: require('./_ship').ready(), zelleTo: (process.env.ZELLE_TO || '').trim(), venmoTo: (process.env.VENMO_TO || '').trim(), cashappTo: (process.env.CASHAPP_TO || '').trim(), paypalTo: (process.env.PAYPAL_TO || '').trim(), cleanOn: !!((process.env.PHOTOROOM_API_KEY || '').trim() || (process.env.REMOVEBG_API_KEY || '').trim()) });
+      return res.json({ email: me, isOwnerShop: M.isProtected(seller.slug, seller.email), seller: M.safe(seller), fee: M.feePct(), sections: M.SECTIONS, listings: listings, orders: orders, profit: prof, views: views, payouts: outs, totals: M.totals(rows, outs), posts: feed, stripe: st, stats: myStats, reviews: myReviews, presets: require('./_ship').PRESETS, labelsOn: require('./_ship').ready(), zelleTo: (process.env.ZELLE_TO || '').trim(), venmoTo: (process.env.VENMO_TO || '').trim(), cashappTo: (process.env.CASHAPP_TO || '').trim(), paypalTo: (process.env.PAYPAL_TO || '').trim(), cleanOn: !!((process.env.PHOTOROOM_API_KEY || '').trim() || (process.env.REMOVEBG_API_KEY || '').trim()) });
     }
     // Offers on my pieces. A pending one carries its answer key (t) for /api/offer: accept, counter or decline.
     // A shipping label the seller bought, ready to print: on a half sheet (the default) or as a 4 x 6 label,
@@ -928,6 +926,12 @@ module.exports = async (req, res) => {
       const led = await M.ledger(seller.slug).catch(() => []);
       const paidRow = (o) => led.filter((x) => x.paid && x.pid === o.pid && String(x.email || '').toLowerCase() === String(o.email || '').toLowerCase() && (x.at || 0) >= (o.statusAt || o.at || 0) - 60000)[0];
       return res.json({ offers: all.slice(0, 100).map((o) => ({ paid: !!(o.paidOrder || paidRow(o)), paidN: o.paidOrder || ((paidRow(o) || {}).n || ''), note: o.note || '', n: o.n, pid: o.pid, item: o.item, q: o.q, offer: o.offer, list: o.list, buyer: o.buyer, pay: o.pay, status: o.status, at: o.at, until: o.until || 0, counter: o.counter || 0, paidOrder: o.paidOrder || '', email: (o.status === 'accepted' || o.status === 'countered') ? (o.email || '') : '', who: M.hashOf(o.email || '').slice(0, 10), events: offerEvents(o), t: o.status === 'pending' ? o.t : '' })) });
+    }
+    // The monthly community-wallet raffle (see _raffle.js): only the owner's own shop (JarFriends) can see or draw it.
+    if (what === 'raffle') {
+      if (!M.isProtected(seller.slug, seller.email)) return res.status(404).json({ error: 'Not found.' });
+      const R = require('./_raffle'), r = req.method === 'POST' ? await R.draw(b.month, !!b.again) : await R.entries(q.month);
+      return res.status(r.error ? 400 : 200).json(r);
     }
     // The shop's private customer list, for the CSV export (see customers-import below).
     if (what === 'customers') return res.json({ customers: ((await store.read('customers/' + seller.slug + '.json')) || { list: [] }).list });

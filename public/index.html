@@ -92,20 +92,18 @@
   <span style="display:flex;align-items:center;gap:12px"><a class="solid" href="/seller.html" style="text-decoration:none;padding:9px 16px;min-height:0;font-size:15px"><span class="v-tx">Become a seller</span><span class="v-sm">Sell</span></a></span>
 </div></header>
 <main class="wrap">
-  <section class="v-banner" aria-label="The VeeFriends collectors market">
-    <img src="/hero-banner.jpg" width="2172" height="724" alt="A unique community needs a 1 of a kind marketplace. Pins, cards, comics, toys and NFTs from collectors you can trust. Buy now, bid, or catch a live show.">
-    <a href="/market.html" style="left:4%;width:12%" aria-label="Buy now"></a><a href="/market.html?view=auctions" style="left:17%;width:8%" aria-label="Bid"></a><a href="/live.html" style="left:26%;width:16%" aria-label="Live shows"></a>
+  <section class="v-simple" aria-label="VeeFam">
+    <h1>Buy, sell and trade <em>VeeFriends</em>.</h1>
+    <p>Pins, cards, comics, toys and NFTs from real collectors.</p>
+    <div class="v-simple-go"><a href="/market.html">🛒 Shop</a><a href="/market.html?view=auctions">🔨 Auctions</a><a href="/live.html">📺 Live</a></div>
   </section>
-  <style>.v-banner{position:relative;margin:0 0 4px;border-radius:18px;overflow:hidden;line-height:0}.v-banner img{width:100%;height:auto;display:block}.v-banner a{position:absolute;top:77%;height:11%;border-radius:999px}.v-banner a:focus-visible{outline:2px solid #C9A45C}
-  @media(max-width:700px){.v-banner{display:none}}@media(min-width:701px){.v-hero{display:none!important}}</style>
-  <section class="v-hero">
-    <div class="v-hero-in">
-      <div class="v-eyebrow">✦ The VeeFriends collectors market ✦</div>
-      <h1>A unique community needs a <em>1 of a kind</em> marketplace.</h1>
-      <p>Pins, cards, comics, toys and NFTs from collectors you can trust. Buy now, bid, or catch a live show.</p>
-    </div>
-    <div class="v-fan" aria-hidden="true"><i></i><i></i><i></i></div>
-  </section>
+  <style>.v-simple{margin:14px 0 6px;padding:20px 22px;border:1px solid var(--line);border-radius:16px;background:#0F1A15;display:flex;flex-direction:column;gap:8px}
+  .v-simple h1{margin:0;font-size:clamp(24px,3.4vw,34px);line-height:1.15;text-transform:none;letter-spacing:-.01em;color:var(--txt)}
+  .v-simple h1 em{font-style:normal;color:#E8C77A}
+  .v-simple p{margin:0;color:#CFE0D6;font-size:15px}
+  .v-simple-go{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .v-simple-go a{padding:7px 14px;border:1px solid #C9A45C;border-radius:999px;color:#E8C77A;text-decoration:none;font-weight:700;font-size:14px}
+  .v-simple-go a:first-child{background:#C9A45C;color:#0B1410}</style>
   <a class="v-live" id="liveNow" href="/live.html" hidden></a>
   <div class="v-bar" role="group" aria-label="Filter and sort">
     <div class="v-search">

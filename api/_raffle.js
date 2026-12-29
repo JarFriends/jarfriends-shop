@@ -1,16 +1,21 @@
-// The year-end community-wallet raffle (back office > Raffle). One cash winner.
+// The monthly community-wallet raffle, run by the owner from the JarFriends shop's Seller Hub. One cash winner a month.
 // Entries, at most 3 per person: a veefam.io account = 1; bought OR sold = 2; bought AND sold = 3.
 // Only paid orders count (off-site "New order" ones included; cancelled ones are gone from sold/ already).
 // Left out: the owner (and the owner's own shops), and anyone whose seller shop is not approved (paused/deactivated).
-// Everything up to the cut-off counts: Dec 31, 11:59 PM Central.
+// Each month stands alone: accounts made by the end of the month; buying and selling during that month (Central time).
 const crypto = require('crypto');
 const store = require('./_store');
 const M = require('./_sellers');
 
-const CUTOFF = Date.parse('2027-01-01T05:59:59Z'); // Dec 31 2026, 11:59:59 PM Central
-const KEY = 'settings/raffle-2026.json';
+// Midnight Central at the start of a month ('2026-12'), as a timestamp. Central is UTC-6 in winter, UTC-5 in summer.
+const startOf = (ym) => { const [y, m] = ym.split('-').map(Number); const guess = Date.UTC(y, m - 1, 1, 6); const off = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hour12: false }).format(new Date(guess)); return guess - (Number(off) % 24) * 3600000; };
+const nextYm = (ym) => { const [y, m] = ym.split('-').map(Number); return m === 12 ? (y + 1) + '-01' : y + '-' + String(m + 1).padStart(2, '0'); };
+const thisYm = () => { const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit' }).format(new Date()); return p.slice(0, 7); };
+const okYm = (ym) => (/^20\d\d-(0[1-9]|1[0-2])$/.test(String(ym || '')) ? String(ym) : thisYm());
+const KEY = (ym) => 'settings/raffle-' + ym + '.json';
 
-async function build() {
+async function build(ym) {
+  const FROM = startOf(ym), CUTOFF = startOf(nextYm(ym)) - 1;
   const { list } = await import('@vercel/blob');
   // Everyone with an account made before the cut-off.
   const people = {};
@@ -43,7 +48,7 @@ async function build() {
 
   // Paid orders up to the cut-off: who bought, who sold.
   (await M.ledger(null)).forEach((r) => {
-    if (!r.paid || (r.at || 0) > CUTOFF) return;
+    if (!r.paid || (r.at || 0) > CUTOFF || (r.at || 0) < FROM) return;
     const b = String(r.email || '').trim().toLowerCase();
     if (b && people[b]) people[b].bought++;
     const se = emailOfShop[r.seller];
@@ -62,25 +67,27 @@ async function build() {
   return { rows, left, total: rows.reduce((t, p) => t + p.entries, 0) };
 }
 
-async function entries() {
-  const b = await build();
-  const saved = await store.read(KEY).catch(() => null);
-  return { rows: b.rows, left: b.left, total: b.total, people: b.rows.length, cutoff: CUTOFF, winner: (saved && saved.winner) || null, drawnAt: (saved && saved.at) || 0 };
+async function entries(ym0) {
+  const ym = okYm(ym0), b = await build(ym);
+  const saved = await store.read(KEY(ym)).catch(() => null);
+  return { month: ym, rows: b.rows, left: b.left, total: b.total, people: b.rows.length, cutoff: startOf(nextYm(ym)) - 1, winner: (saved && saved.winner) || null, drawnAt: (saved && saved.at) || 0 };
 }
 
 // One weighted pick: someone with 3 entries has 3 times the chance of someone with 1.
-async function draw(again) {
-  const saved = await store.read(KEY).catch(() => null);
+async function draw(ym0, again) {
+  const ym = okYm(ym0), CUTOFF = startOf(nextYm(ym)) - 1;
+  const saved = await store.read(KEY(ym)).catch(() => null);
   if (saved && saved.winner && !again) return { ok: true, already: true, winner: saved.winner, at: saved.at, total: saved.total, people: saved.people };
-  const b = await build();
+  const b = await build(ym);
   if (!b.rows.length) return { error: 'Nobody is in the raffle yet.' };
   let n = crypto.randomInt(b.total);
   let winner = b.rows[0];
   for (const p of b.rows) { n -= p.entries; if (n < 0) { winner = p; break; } }
   const rec = { at: Date.now(), winner: { email: winner.email, name: winner.name, entries: winner.entries, why: winner.why }, total: b.total, people: b.rows.length, cutoff: CUTOFF,
     list: b.rows.map((p) => ({ email: p.email, entries: p.entries })), left: b.left, redraw: !!(saved && saved.winner), history: ((saved && saved.history) || []).concat(saved && saved.winner ? [{ at: saved.at, winner: saved.winner }] : []) };
-  await store.write(KEY, rec);
+  rec.month = ym;
+  await store.write(KEY(ym), rec);
   return { ok: true, winner: rec.winner, at: rec.at, total: rec.total, people: rec.people };
 }
 
-module.exports = { entries, draw, CUTOFF };
+module.exports = { entries, draw, thisYm, startOf };
