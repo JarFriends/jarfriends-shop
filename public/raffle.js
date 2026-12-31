@@ -81,7 +81,7 @@
     var post = function (ym, again) { return JF.api('/api/market', { do: 'raffle', t: o.tok, as: o.AS, ak: o.AK, month: ym, again: again }); };
     var c = el('section', null, 'card'); c.style.gap = '12px';
     c.appendChild(el('h2', '🎟 Monthly community wallet raffle'));
-    c.appendChild(el('div', 'Only your JarFriends shop sees this. Entries for the month: account = 1 · bought or sold that month = 2 · bought and sold = 3. Paid orders only (New orders count). You and deactivated sellers are left out.', 'small dim'));
+    c.appendChild(el('div', 'Only your JarFriends shop sees this. Entries: account = 1 · ever bought or sold on VeeFam = 2 · bought and sold = 3 (max 3). Paid orders only (New orders count). You and deactivated sellers are left out.', 'small dim'));
     // The last 12 months to pick from, newest first.
     var pick = el('select'), now = new Date(), y = now.getFullYear(), m = now.getMonth() + 1;
     for (var i = 0; i < 12; i++) { var ym = y + '-' + String(m).padStart(2, '0'); pick.appendChild(new Option(label(ym) + (i === 0 ? ' (this month)' : ''), ym)); m--; if (!m) { m = 12; y--; } }

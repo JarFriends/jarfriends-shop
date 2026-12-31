@@ -2,7 +2,7 @@
 // Entries, at most 3 per person: a veefam.io account = 1; bought OR sold = 2; bought AND sold = 3.
 // Only paid orders count (off-site "New order" ones included; cancelled ones are gone from sold/ already).
 // Left out: the owner (and the owner's own shops), and anyone whose seller shop is not approved (paused/deactivated).
-// Each month stands alone: accounts made by the end of the month; buying and selling during that month (Central time).
+// Accounts made by the end of the month; buying and selling at any time on the site up to then (Central time).
 const crypto = require('crypto');
 const store = require('./_store');
 const M = require('./_sellers');
@@ -50,7 +50,7 @@ async function build(ym) {
 
   // Paid orders up to the cut-off: who bought, who sold.
   (await M.ledger(null)).forEach((r) => {
-    if (!r.paid || (r.at || 0) > CUTOFF || (r.at || 0) < FROM) return;
+    if (!r.paid || (r.at || 0) > CUTOFF) return; // any time on the site, up to the month's end
     const b = String(r.email || '').trim().toLowerCase();
     if (b && people[b]) people[b].bought++;
     const se = emailOfShop[r.seller];
