@@ -6,7 +6,8 @@
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var label = function (ym) { var p = ym.split('-'); return MONTHS[Number(p[1]) - 1] + ' ' + p[0]; };
   // Names on screen are safe to record: a person's name, or their email with most of it hidden.
-  var shown = function (p) { if (p.name) return p.name; var e = String(p.email || ''), at = e.indexOf('@'); return at > 2 ? e.slice(0, 2) + '•••' + e.slice(at) : '•••' + e.slice(at); };
+  // "Mike Stevens" shows as "Mike S."; a one-word username stays as it is.
+  var shown = function (p) { var nm = String(p.name || '').trim(); if (nm) { var w = nm.split(/\s+/); return w.length > 1 ? w[0] + ' ' + w[w.length - 1].charAt(0).toUpperCase() + '.' : nm; } var e = String(p.email || ''), at = e.indexOf('@'); return at > 2 ? e.slice(0, 2) + '•••' + e.slice(at) : '•••' + e.slice(at); };
   // The full-screen draw: press SPIN, a reel of names slows down and stops on the winner the server picked.
   function stage(r, post, done) {
     var ov = el('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:radial-gradient(circle at 50% 40%,#16352A,#06100C 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;color:#F3EEDC;font-family:inherit;text-align:center;padding:20px';
@@ -54,14 +55,22 @@
         if (res.error) { go.disabled = false; go.style.opacity = '1'; go.textContent = 'SPIN'; out.textContent = res.error; return; }
         // Build a long reel that ends with the winner in the middle row.
         strip.textContent = ''; strip.style.transform = 'translateY(0)';
-        var N = 70; strip.appendChild(cell(''));
+        var N = 150; strip.appendChild(cell(''));
         for (var k = 0; k < N; k++) strip.appendChild(cell(rnd()));
         var wn = shown(res.winner), other = function () { for (var z = 0; z < 20; z++) { var c = rnd(); if (c !== wn) return c; } return ''; };
         strip.lastChild.textContent = other(); strip.appendChild(cell(wn)); strip.appendChild(cell(other()));
-        var end = (N) * H, dur = 8000, t0 = performance.now(), last = -1;
-        var ease = function (t) { return 1 - Math.pow(1 - t, 4); };
-        (function frame(now) {
+        var end = (N) * H, dur = 15000, t0 = 0, last = -1;
+        var big = el('div', ''); big.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(90px,18vw,200px);font-weight:900;color:#F3DDA3;text-shadow:0 0 40px rgba(243,221,163,.6);pointer-events:none;z-index:3;background:rgba(6,16,12,.72)';
+        ov.appendChild(big);
+        var count = function (n) {
+          if (n === 0) { big.remove(); t0 = performance.now(); requestAnimationFrame(frame); return; }
+          big.textContent = n; tone(440, 0.25, 0.12); big.animate([{ transform: 'scale(1.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.9)', opacity: 0 }], { duration: 950 });
+          setTimeout(function () { count(n - 1); }, 1000);
+        };
+        var ease = function (t) { return 1 - Math.pow(1 - t, 3); };
+        function frame(now) {
           var t = Math.min(1, (now - t0) / dur), y = ease(t) * end;
+          go.textContent = t < 1 ? Math.ceil((dur - (now - t0)) / 1000) + 's' : 'DONE';
           strip.style.transform = 'translateY(' + (-y) + 'px)';
           var idx = Math.floor(y / H); if (idx !== last) { last = idx; tone(660 + (idx % 3) * 60, 0.05, 0.05); }
           if (t < 1) { requestAnimationFrame(frame); return; }
@@ -71,7 +80,8 @@
           var w2 = el('div', shown(res.winner) + ' · ' + res.winner.entries + (res.winner.entries === 1 ? ' entry' : ' entries') + ' of ' + res.total); w2.style.cssText = 'color:#CFE0D6;font-size:16px';
           out.appendChild(w1); out.appendChild(w2);
           go.textContent = 'DONE'; confetti();
-        })(t0);
+        }
+        go.textContent = 'GET READY'; count(3);
       }, function () { go.disabled = false; go.style.opacity = '1'; go.textContent = 'SPIN'; out.textContent = 'Could not draw. Check your connection and try again.'; });
     });
   }
