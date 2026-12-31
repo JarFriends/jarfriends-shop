@@ -100,6 +100,11 @@
         w.appendChild(el('div', r.winner.why + ' · ' + r.winner.entries + ' of ' + r.total + ' entries · drawn ' + new Date(r.drawnAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }), 'small dim'));
         body.appendChild(w);
       }
+      if (r.winner) {
+        var rs = el('button', '↺ Reset ' + label(r.month) + ' (clear this winner)', 'ghost'); rs.type = 'button'; rs.style.alignSelf = 'flex-start';
+        rs.addEventListener('click', function () { if (!confirm('Clear ' + label(r.month) + '\u2019s winner so you can draw fresh? It stays in the history.')) return; rs.disabled = true; JF.api('/api/market', { do: 'raffle', t: o.tok, as: o.AS, ak: o.AK, month: r.month, reset: true }).then(function () { load(); }); });
+        body.appendChild(rs);
+      }
       var spin = el('div', ''); spin.style.cssText = 'font-size:20px;font-weight:800;min-height:26px';
       var go = el('button', r.winner ? '🎲 Draw again (replaces this month\u2019s winner)' : '🎲 Draw ' + label(r.month) + '\u2019s winner', r.winner ? 'ghost' : 'solid'); go.type = 'button'; go.style.alignSelf = 'flex-start';
       if (!r.winner) go.textContent = '🎬 Open the draw screen for ' + label(r.month);

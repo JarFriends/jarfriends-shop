@@ -92,4 +92,12 @@ async function draw(ym0, again) {
   return { ok: true, winner: rec.winner, at: rec.at, total: rec.total, people: rec.people };
 }
 
-module.exports = { entries, draw, thisYm, startOf };
+// Clear a month's saved winner (it stays in the history), so the month can be drawn fresh.
+async function reset(ym0) {
+  const ym = okYm(ym0), saved = await store.read(KEY(ym)).catch(() => null);
+  if (!saved || !saved.winner) return { ok: true };
+  await store.write(KEY(ym), { month: ym, winner: null, history: (saved.history || []).concat([{ at: saved.at, winner: saved.winner, reset: Date.now() }]) });
+  return { ok: true };
+}
+
+module.exports = { entries, draw, reset, thisYm, startOf };

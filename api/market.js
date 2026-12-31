@@ -930,7 +930,7 @@ module.exports = async (req, res) => {
     // The monthly community-wallet raffle (see _raffle.js): only the owner's own shop (JarFriends) can see or draw it.
     if (what === 'raffle') {
       if (!M.isProtected(seller.slug, seller.email)) return res.status(404).json({ error: 'Not found.' });
-      const R = require('./_raffle'), r = req.method === 'POST' ? await R.draw(b.month, !!b.again) : await R.entries(q.month);
+      const R = require('./_raffle'), r = req.method === 'POST' ? (b.reset ? await R.reset(b.month) : await R.draw(b.month, !!b.again)) : await R.entries(q.month);
       return res.status(r.error ? 400 : 200).json(r);
     }
     // The shop's private customer list, for the CSV export (see customers-import below).
