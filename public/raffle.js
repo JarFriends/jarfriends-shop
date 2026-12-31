@@ -92,7 +92,7 @@
 
     function show(r) {
       body.textContent = '';
-      body.appendChild(el('div', r.people + ' people · ' + r.total + ' entries · entries close ' + new Date(r.cutoff).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Chicago' }) + ' Central' + (r.left && r.left.length ? ' · left out: ' + r.left.map(function (x) { return x.email + ' (' + x.why + ')'; }).join(', ') : ''), 'small'));
+      body.appendChild(el('div', r.people + ' people · ' + r.total + ' entries · entries close ' + new Date(r.cutoff).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Chicago' }) + ' Central' + (r.unconfirmed ? ' · ' + r.unconfirmed + ' unconfirmed sign-ups skipped (likely bots)' : '') + (r.left && r.left.length ? ' · left out: ' + r.left.map(function (x) { return x.email + ' (' + x.why + ')'; }).join(', ') : ''), 'small'));
       if (r.winner) {
         var w = el('div'); w.style.cssText = 'border:2px solid #C9A45C;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px';
         w.appendChild(el('div', '🏆 ' + label(r.month).toUpperCase() + ' WINNER', 'mono gold'));

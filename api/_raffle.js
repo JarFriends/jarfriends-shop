@@ -19,7 +19,7 @@ async function build(ym) {
   const { list } = await import('@vercel/blob');
   // Everyone with an account made before the cut-off.
   const people = {};
-  let cur;
+  let cur, unconfirmed = 0;
   do {
     const r = await list({ prefix: 'users/', limit: 1000, cursor: cur });
     await Promise.all((r.blobs || []).map(async (bl) => {
@@ -28,6 +28,8 @@ async function build(ym) {
       if (!u || !u.email) return;
       const e = String(u.email).trim().toLowerCase();
       if ((u.at || 0) > CUTOFF) return;
+      // Only confirmed accounts (email code, Google, or a password that was confirmed). Sign-ups never confirmed are mostly bots.
+      if (!u.verified && !u.pwOk) { unconfirmed++; return; }
       people[e] = { email: e, name: u.name || '', bought: 0, sold: 0 };
     }));
     cur = r.hasMore ? r.cursor : null;
@@ -64,13 +66,13 @@ async function build(ym) {
     rows.push(p);
   });
   rows.sort((a, b) => b.entries - a.entries || a.email.localeCompare(b.email));
-  return { rows, left, total: rows.reduce((t, p) => t + p.entries, 0) };
+  return { rows, left, unconfirmed, total: rows.reduce((t, p) => t + p.entries, 0) };
 }
 
 async function entries(ym0) {
   const ym = okYm(ym0), b = await build(ym);
   const saved = await store.read(KEY(ym)).catch(() => null);
-  return { month: ym, rows: b.rows, left: b.left, total: b.total, people: b.rows.length, cutoff: startOf(nextYm(ym)) - 1, winner: (saved && saved.winner) || null, drawnAt: (saved && saved.at) || 0 };
+  return { month: ym, rows: b.rows, left: b.left, unconfirmed: b.unconfirmed, total: b.total, people: b.rows.length, cutoff: startOf(nextYm(ym)) - 1, winner: (saved && saved.winner) || null, drawnAt: (saved && saved.at) || 0 };
 }
 
 // One weighted pick: someone with 3 entries has 3 times the chance of someone with 1.
